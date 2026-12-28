@@ -84,7 +84,7 @@ jobs:
       COMPOSE_FILE: docker-compose.production.yml
       COMPOSE_PROJECT_NAME: siscap-ci
       POSTGRES_USER: siscap_user
-      SISCAP_BASE_URL: https://127.0.0.1
+      SISCAP_BASE_URL: https://127.0.0.1:18443
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -104,6 +104,14 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' \
             -addext 'subjectAltName=IP:127.0.0.1' -keyout nginx/ssl/privkey.pem -out "$CURL_CA_BUNDLE"
 
+          # En el runner, publicar únicamente TLS en loopback y evitar reservar 80/443.
+          cat > "$RUNNER_TEMP/puertos.yml" <<'YAML'
+          services:
+            nginx:
+              ports: !override ["127.0.0.1:18443:443"]
+          YAML
+          echo "COMPOSE_FILE=$COMPOSE_FILE:$RUNNER_TEMP/puertos.yml" >> "$GITHUB_ENV"
+
       - name: Construir imágenes de producción
         run: |
           docker compose config --quiet
@@ -115,11 +123,17 @@ jobs:
           docker compose run --rm --no-deps backend alembic upgrade head
           docker compose run --rm --no-deps backend alembic check
 
-      - name: Iniciar la aplicación y la segunda instancia
+      - name: Iniciar la aplicación y el proxy
+        run: docker compose up -d --no-build
+
+      - name: Iniciar la segunda instancia
+        run: docker compose run --rm -d --no-deps -p 127.0.0.1:18049:8000 backend
+
+      - name: Esperar respuestas de ambas instancias
         run: |
-          docker compose up -d --no-build
-          docker compose run --rm -d --no-deps -p 127.0.0.1:18049:8000 backend
-          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:18049/health
+          for url in "$SISCAP_BASE_URL" http://127.0.0.1:18049; do
+            curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 "$url/health"
+          done
 
       - name: Verificar la base y el proxy HTTPS
         run: ./scripts/healthcheck.sh
