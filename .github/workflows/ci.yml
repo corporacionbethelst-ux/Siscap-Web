@@ -23,9 +23,9 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -56,9 +56,9 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: "20"
           cache: npm
@@ -81,8 +81,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
       - name: Crear instalación desechable y validar por HTTPS
@@ -106,7 +106,7 @@ jobs:
           docker compose run --rm --no-deps backend alembic check
           docker compose up -d --no-build
           docker compose run --rm -d --no-deps -p 127.0.0.1:18049:8000 backend
-          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:18049/health
+          curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:18049/health
           ./scripts/healthcheck.sh
           python backend/tests/compose_smoke.py
           ./scripts/backup.sh ./backups

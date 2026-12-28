@@ -26,7 +26,14 @@ def comprobar(proxy, segunda):
         assert "text/event-stream" in respuesta.headers["content-type"]
         lineas = respuesta.iter_lines()
         assert next(lineas) == "event: panel"
-        assert "totales" in json.loads(next(lineas).removeprefix("data: "))
+        inicial = json.loads(next(lineas).removeprefix("data: "))
+        assert {area["codigo"] for area in inicial["departamentos"]} == {"DPP"}
+
+        # La conexión sigue abierta. Una escritura en otro servidor debe actualizarla.
+        alta = {"codigo": "TESTLIVE", "nombre": "Área temporal", "estado": "activo", "razon": "Ensayo SSE"}
+        segunda.post("/api/departamentos", json=alta).raise_for_status()
+        actualizado = next(json.loads(linea[6:]) for linea in lineas if linea.startswith("data: "))
+        assert {area["codigo"] for area in actualizado["departamentos"]} == {"DPP", "TESTLIVE"}
 
     csv = b"cedula;nombres\n810;Primero\n811;\n812;Segundo\n"
     subida = proxy.post("/api/importacion/upload", files={"archivo": ("datos.csv", csv)})
