@@ -70,7 +70,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest tests -q
 ```
 
-Sin `TEST_POSTGRES_URL` se utiliza SQLite en memoria y se omiten tres pruebas
+Sin `TEST_POSTGRES_URL` se utiliza SQLite en memoria y se omiten cuatro pruebas
 específicas de PostgreSQL. Para la validación completa, configurar esa variable
 con una URL PostgreSQL 15 sin parámetros, en un servidor de pruebas con permiso
 para crear bases, y repetir pytest. La suite crea y elimina sus propias bases
@@ -82,12 +82,16 @@ entre sesiones, la lectura global de Sala, las nueve categorías de importación
 el índice parcial y la instalación, adopción y reversión de la línea base.
 La API v6 registra y consulta movimientos. No expone edición ni eliminación.
 
-**Incidencia v6 en importaciones parciales.** Una fila inválida puede revertir
-filas válidas aún sin confirmar y dejar el contador de altas por encima de los
-registros guardados. La prueba `test_error_posterior_conserva_alta_anterior`
-reproduce la pérdida como fallo esperado estricto. Hasta corregirlo, contrastar
-las importaciones parciales con los registros persistidos. Al corregirlo,
-retirar la marca y exigir que pase la prueba.
+**Importaciones parciales.** Cada fila se procesa con un punto de guardado
+de SQLAlchemy. Un error de validación, de tipo de dato o de integridad revierte
+solo esa fila. El historial muestra su posición y el motivo. El sistema cuenta
+las altas y actualizaciones una vez que la base acepta la fila. Confirma cada
+100 filas y guarda el último lote junto con el historial. Un fallo de conexión
+o de confirmación interrumpe el proceso y puede dejar lotes previos confirmados.
+
+La corrección se aplica a las nuevas importaciones. Para revisar importaciones
+parciales anteriores, comparar el archivo de origen con los registros actuales
+antes de reimportar los faltantes.
 
 El [diagrama propuesto para la Fase 1](docs/modelo-departamental.md) está
 pendiente de aprobación. La revisión inicial mantiene el esquema v6.

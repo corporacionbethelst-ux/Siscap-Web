@@ -7,6 +7,7 @@ import re
 import time
 
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.models import (
@@ -191,12 +192,21 @@ def procesar_importacion(
     insertados = 0
     actualizados = 0
     omitidos = 0
-    errores = 0
     detalles_error = []
 
-    for idx, fila in enumerate(filas, start=2):
+    for numero, fila in enumerate(filas, start=1):
         try:
-            resultado = _procesar_fila(db, tipo, fila, mapeo)
+            # El SAVEPOINT incluye el flush de altas y cambios ORM al salir.
+            # Un fallo de la fila revierte solo sus escrituras.
+            with db.begin_nested():
+                resultado = _procesar_fila(db, tipo, fila, mapeo)
+        except (ValueError, DataError, IntegrityError) as e:
+            detalles_error.append({
+                "fila": numero + 1,  # La primera fila contiene los encabezados.
+                "error": str(e) if isinstance(e, ValueError) else str(e.orig).strip(),
+                "datos": {k: fila.get(v, "") for k, v in mapeo.items() if v}
+            })
+        else:
             if resultado == "INSERT":
                 insertados += 1
             elif resultado == "UPDATE":
@@ -204,28 +214,12 @@ def procesar_importacion(
             elif resultado == "SKIP":
                 omitidos += 1
 
-            # Commit cada 100 filas para liberar memoria y asegurar progreso
-            if (insertados + actualizados + omitidos + errores) % 100 == 0:
-                db.commit()
+        # Un fallo al confirmar el lote debe interrumpir la importación.
+        # El último lote se confirma junto con su registro de auditoría.
+        if numero % 100 == 0 and numero < len(filas):
+            db.commit()
 
-        except Exception as e:
-            errores += 1
-            print(f"❌ ERROR en fila {idx}: {e}")
-            detalles_error.append({
-                "fila": idx,
-                "error": str(e),
-                "datos": {k: fila.get(v, "") for k, v in mapeo.items() if v}
-            })
-            db.rollback()  # Revierte solo el estado sucio de esta fila fallida
-
-    # Commit final de cualquier registro pendiente
-    try:
-        db.commit()
-    except Exception as e:
-        db.rollback()
-        errores += 1
-        detalles_error.append({"fila": "FINAL", "error": f"Error en commit final: {e!s}"})
-
+    errores = len(detalles_error)
     tiempo_total = int(time.time() - inicio_tiempo)
     estado = "COMPLETADO" if errores == 0 else ("PARCIAL" if (insertados + actualizados) > 0 else "FALLIDO")
 
