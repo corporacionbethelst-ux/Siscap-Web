@@ -87,6 +87,7 @@ async def upload_archivo(
 
     # Registrar en memoria para el preview
     _archivos_pendientes[archivo_id] = {
+        "propietario": (current_user.id, current_user.departamento_id),
         "ruta": str(ruta_destino),
         "nombre_original": archivo.filename,
         "tamano_kb": tamano_bytes // 1024,
@@ -115,7 +116,7 @@ def preview_archivo(
     """
     Muestra las primeras 10 filas del archivo para que el usuario confirme.
     """
-    if archivo_id not in _archivos_pendientes:
+    if _archivos_pendientes.get(archivo_id, {}).get("propietario") != (current_user.id, current_user.departamento_id):
         raise HTTPException(status_code=404, detail="Archivo no encontrado o expirado")
 
     if tipo not in TIPOS_IMPORTACION:
@@ -190,7 +191,7 @@ def procesar_archivo(
     import json
     import traceback
 
-    if archivo_id not in _archivos_pendientes:
+    if _archivos_pendientes.get(archivo_id, {}).get("propietario") != (current_user.id, current_user.departamento_id):
         raise HTTPException(status_code=404, detail="Archivo no encontrado o expirado")
 
     if tipo not in TIPOS_IMPORTACION:

@@ -95,7 +95,7 @@ def panorama(db: Session = Depends(get_db), current_user: Usuario = Depends(veri
         },
         "sesiones_activas": [
             {
-                "id": s.id,
+                "id": s.id, "departamento_id": s.departamento_id,
                 "punto_control": s.punto_control,
                 "zona": s.zona,
                 "turno": s.turno_nombre,
@@ -133,7 +133,7 @@ def listar_sesiones(
     rows = q.order_by(Sesion.hora_inicio.desc()).limit(limite).all()
     return [
         {
-            "id": s.id,
+            "id": s.id, "departamento_id": s.departamento_id,
             "zona": s.zona,
             "punto_control": s.punto_control,
             "turno": s.turno_nombre,
@@ -178,6 +178,7 @@ def movimientos_unificados(
             q = q.filter(MovimientoPersonal.cedula == cedula)
         for m in q.order_by(MovimientoPersonal.fecha.desc(), MovimientoPersonal.id.desc()).limit(limite).all():
             resultado.append({
+                "departamento_id": m.departamento_id,
                 "tipo": "PERSONAL", "fecha": m.fecha.isoformat(), "hora": m.hora,
                 "cedula": m.cedula, "nombre": m.nombres, "detalle": m.empresa,
                 "movimiento": m.tipo_movimiento, "punto_control": m.punto_control,
@@ -194,6 +195,7 @@ def movimientos_unificados(
             q = q.filter(MovimientoMaterial.cedula_conductor == cedula)
         for m in q.order_by(MovimientoMaterial.fecha.desc(), MovimientoMaterial.id.desc()).limit(limite).all():
             resultado.append({
+                "departamento_id": m.departamento_id,
                 "tipo": "MATERIALES", "fecha": m.fecha.isoformat(), "hora": m.hora,
                 "cedula": m.cedula_conductor, "nombre": m.nombres_conductor,
                 "detalle": m.descripcion, "placa": m.placa_vehiculo,
@@ -211,6 +213,7 @@ def movimientos_unificados(
             q = q.filter(MovimientoVisitante.cedula == cedula)
         for m in q.order_by(MovimientoVisitante.fecha.desc(), MovimientoVisitante.id.desc()).limit(limite).all():
             resultado.append({
+                "departamento_id": m.departamento_id,
                 "tipo": "VISITANTES", "fecha": m.fecha.isoformat(), "hora": m.hora,
                 "cedula": m.cedula, "nombre": m.nombres,
                 "detalle": f"Visita a: {m.a_quien_visita or 'N/D'} | Motivo: {m.motivo or 'N/D'}",

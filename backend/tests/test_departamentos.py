@@ -26,7 +26,7 @@ def test_catalogo_inicial_idempotente(db):
     assert {d.codigo: d.estado for d in db.query(Departamento)} == {
         "DPP": "activo",
         "SS": "activo",
-        "CENTRAL": "proximamente",
+        "CENTRAL": "activo",
     }
     ids = {d.codigo: d.id for d in db.query(Departamento)}
     alcance = db.query(AlcanceSala).one()

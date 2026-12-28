@@ -1,7 +1,7 @@
 # SISCAP · Modelo departamental de la Fase 1
 
 La revisión `0002_departamentos` añade seis tablas al esquema de 18 tablas de v6.
-DPP y Sala Situacional permanecen activos. CENTRAL se registra como próximamente.
+DPP y Sala Situacional permanecen activos. CENTRAL se registra como próximamente y se activa con la revisión `0003_central`.
 Los dos departamentos aún sin nombre quedan fuera del catálogo hasta su definición.
 
 PK indica clave primaria, FK indica clave foránea y UK indica unicidad.
@@ -75,7 +75,7 @@ erDiagram
 - Cada departamento tiene tipo operativo, observación o central y estado activo, próximamente o inactivo. Los nombres de zona y punto son únicos dentro de su departamento. La zona sigue siendo opcional y nunca bloquea un turno.
 - Un índice único parcial sobre `punto_control_id` para `estado = 'ACTIVA'` conserva el bloqueo por punto físico. Dos puntos distintos llamados PRINCIPAL pueden operar en departamentos distintos. Un punto físico compartido requeriría un único identificador y una política explícita de uso compartido.
 - Guardar `departamento_id` en sesiones y movimientos permite filtrar el histórico aun cuando cambie la adscripción del usuario. La API lo obtiene del recurso autorizado. Claves compuestas `(departamento_id, zona_id)`, `(departamento_id, punto_control_id)` y `(departamento_id, sesion_id)` apuntan a pares únicos `(departamento_id, id)` en sus respectivos padres. Impiden mezclar departamentos. Conservar los nombres históricos y añadir índices por departamento y fecha.
-- Durante la transición, las consultas ORM de la API v6 se limitan a la operación de DPP. El cambio de ámbito en JWT y los permisos de gestión de Central corresponden a la Fase 2. No habilitar nuevas áreas operativas hasta completar esa autorización.
+- Desde la Fase 2 las consultas operativas se limitan al departamento de la cuenta o al alcance autorizado de Sala. Las rutas centrales permiten la gestión transversal con auditoría.
 
 ## Visibilidad, auditoría y maestros
 
@@ -152,8 +152,8 @@ erDiagram
 - Los eventos admiten varios departamentos afectados y conservan usuario y detalle originales. Si el texto histórico no identifica al actor se mantiene `actor_id` vacío. Los nuevos cierres, liberaciones y aperturas forzadas registran el actor, el alcance y el motivo aportado.
 - Gerencias, empresas, condiciones, direcciones, estatus y turnos siguen como referencias compartidas.
 
-## Siguientes fases
+## API central
 
-El Departamento Central se dedicará a consolidación y gestión auditada. Su primera vista tendrá actualizaciones en tiempo real. La API de consolidación, las credenciales con ámbito departamental y la interfaz quedan pendientes de sus fases respectivas.
+La [API de Central](central.md) ofrece gestión auditada, permisos por departamento y consolidación en tiempo real. La interfaz corresponde a la Fase 3.
 
 Consultar la [guía de migraciones](../backend/migrations/README) para el ensayo, la conciliación de nombres históricos y la reversión.

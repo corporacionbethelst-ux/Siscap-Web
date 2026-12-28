@@ -47,7 +47,7 @@ la base ya está en 0001_siscap_v6 no aplicar stamp. Ejecutar primero en una
 restauración aislada y medir bloqueos y duración antes de planificar el cambio.
 
     alembic current
-    alembic upgrade 0002_departamentos
+    alembic upgrade head
     alembic check
 
 0002 asigna la operación y los permisos históricos de los tres maestros
@@ -67,6 +67,26 @@ localizar los puntos afectados sin modificar datos.
 Conciliar con el responsable del historial antes de repetir la migración.
 Verificar los totales de movimientos por sesión, usuarios, zonas, puntos,
 eventos y asignaciones de personal, visitantes y vehículos antes de reabrir.
+
+Actualización desde 0002_departamentos
+--------------------------------------
+Ensayar sobre una copia con respaldo y sin escrituras. Ejecutar
+
+    alembic current
+    alembic upgrade head
+    alembic check
+
+0003_central activa CENTRAL, indexa la auditoría e instala la función y
+los disparadores de notificación. El rol de migración debe poder crear
+funciones y disparadores. Verificar la recepción SSE y los permisos según
+docs/central.md antes de iniciar el uso transversal.
+
+Para volver a 0002, detener la API, revisar las cuentas delegadas,
+los permisos y las operaciones nuevas. La versión previa no aplica
+la gestión departamental de la Fase 2. Conciliar primero esas asignaciones.
+Ensayar alembic downgrade 0002_departamentos en copia aislada. Elimina los
+disparadores, la función y los dos índices nuevos. Devuelve CENTRAL activo
+a próximamente y conserva los registros de auditoría.
 
 Reversión
 ---------

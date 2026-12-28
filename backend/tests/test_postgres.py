@@ -132,3 +132,59 @@ def test_indice_parcial_rechaza_segunda_activa(db):
     assert error.value.orig.diag.constraint_name == "uq_sesion_activa_por_punto"
     db.rollback()
     assert db.query(Sesion).filter_by(estado="ACTIVA").count() == 1
+
+
+def test_notificacion_central_solo_tras_confirmar(motor):
+    from select import select
+
+    with motor.connect().execution_options(isolation_level="AUTOCOMMIT") as escucha:
+        escucha.exec_driver_sql("LISTEN siscap_central")
+        conexion = escucha.connection.driver_connection
+        try:
+            with motor.connect() as cambio:
+                sql = "UPDATE departamentos SET orden=orden+1 WHERE codigo='DPP'"
+                cambio.exec_driver_sql(sql)
+                assert not select([conexion], [], [], 0.1)[0]
+                cambio.rollback()
+                assert not select([conexion], [], [], 0.1)[0]
+                cambio.exec_driver_sql(sql)
+                cambio.commit()
+                assert select([conexion], [], [], 2)[0]
+                conexion.poll()
+                assert [(n.channel, n.payload) for n in conexion.notifies] == [("siscap_central", "")]
+                conexion.notifies.clear()
+        finally:
+            escucha.exec_driver_sql("UNLISTEN siscap_central")
+
+
+def test_resumen_cuatro_areas_con_cien_mil_movimientos(client, db, auth_admin):
+    from datetime import date
+    from time import perf_counter
+
+    db.execute(text("""
+        INSERT INTO departamentos (codigo, nombre, tipo, estado, orden)
+        SELECT 'TEST_' || n, 'Ensayo ' || n, 'operativo', 'activo', n+3 FROM generate_series(1, 3) n;
+        INSERT INTO puntos_control (nombre, departamento_id, estatus)
+        SELECT 'ACCESO', id, 'ACTIVO' FROM departamentos WHERE tipo='operativo';
+        INSERT INTO sesiones (punto_control_id, punto_control, departamento_id, estado, hora_inicio)
+        SELECT id, nombre, departamento_id, 'ACTIVA', now() FROM puntos_control WHERE nombre='ACCESO';
+        INSERT INTO movimientos_materiales (departamento_id, sesion_id, fecha, hora, descripcion, tipo_movimiento)
+        SELECT departamento_id, id, :hoy, '10:00:00', 'Ensayo',
+            CASE WHEN n%2=0 THEN 'ENTRADA' ELSE 'SALIDA' END
+        FROM sesiones CROSS JOIN generate_series(1, 25000) n
+    """), {"hoy": date.today()})
+    db.commit()
+    ids = list(db.scalars(text("SELECT id FROM departamentos WHERE tipo='operativo'")))
+    params = {"departamento_id": ids, "desde": date.today(), "hasta": date.today()}
+    tiempos = []
+    for _ in range(5):
+        inicio = perf_counter()
+        r = client.get("/api/consolidacion/resumen", params=params, headers=auth_admin)
+        tiempos.append(perf_counter() - inicio)
+        assert r.status_code == 200
+        assert len(r.json()["departamentos"]) == 4
+        assert r.json()["totales"] == dict(
+            movimientos=100000, entradas=50000, salidas=50000, turnos_activos=4, eventos_criticos=0
+        )
+    print("Duraciones del resumen (ms)", [round(t * 1000) for t in tiempos])
+    assert max(tiempos) < 2

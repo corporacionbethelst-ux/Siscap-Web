@@ -6,8 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.security import (
+    autenticar,
     create_access_token,
-    get_current_user,
+    get_current_user,  # noqa: F401 - importado por los routers v6
+    validar_cuenta,
     verify_password,
 )
 from app.crud.user import get_usuario_by_username
@@ -33,13 +35,14 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
             detail="Usuario inactivo o bloqueado"
         )
 
+    validar_cuenta(db, usuario)
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
-        data={"sub": usuario.usuario, "rol": usuario.rol},
+        data={"sub": usuario.usuario, "rol": usuario.rol, "departamento_id": usuario.departamento_id},
         expires_delta=access_token_expires
     )
     return {"access_token": access_token, "token_type": "bearer"}
 
 @router.get("/me", response_model=UsuarioResponse)
-def read_users_me(current_user: Usuario = Depends(get_current_user)):
+def read_users_me(current_user: Usuario = Depends(autenticar)):
     return current_user

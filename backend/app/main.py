@@ -6,8 +6,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api import (
     admin,
     auth,
+    consolidacion,
     consulta,
     dashboard,
+    departamentos,
     historial,
     importacion,
     movimiento,
@@ -49,6 +51,8 @@ app.add_middleware(
 
 # Registrar los routers de la API
 app.include_router(auth.router)
+app.include_router(departamentos.router)
+app.include_router(consolidacion.router)
 app.include_router(personal.router)
 app.include_router(sesion.router)
 app.include_router(movimiento.router)

@@ -62,7 +62,7 @@ def obtener_rango_turno(turno_codigo: str, db: Session = Depends(get_db)):
 
 
 @router.get("/validar-persona/{cedula}", response_model=ValidarPersonaResponse)
-def validar_persona(cedula: str, db: Session = Depends(get_db)):
+def validar_persona(cedula: str, db: Session = Depends(get_db), current_user: Usuario = Depends(get_current_user)):
     return crud_sesion.validar_persona_por_cedula(db, cedula)
 
 
@@ -111,7 +111,7 @@ def cerrar_sesion(
     """Cierra una sesión activa, liberando el punto de control. Registra auditoría."""
     from datetime import datetime
 
-    sesion = db.query(Sesion).filter(Sesion.id == sesion_id).first()
+    sesion = db.query(Sesion).filter(Sesion.id == sesion_id).with_for_update().first()
     if not sesion:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
 
@@ -154,7 +154,6 @@ def liberar_punto(
 ):
     """EXCLUSIVO ADMIN: libera un punto de control bloqueado por una sesión activa
     (ej: tras un apagón). La sesión queda LIBERADA_ADMIN y se exige una razón."""
-    from datetime import datetime
 
     if current_user.rol != "ADMIN":
         raise HTTPException(
@@ -168,7 +167,7 @@ def liberar_punto(
             detail="La razón de la liberación es obligatoria."
         )
 
-    sesion = db.query(Sesion).filter(Sesion.id == data.sesion_id).first()
+    sesion = db.query(Sesion).filter(Sesion.id == data.sesion_id).with_for_update().first()
     if not sesion:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
 
@@ -178,15 +177,7 @@ def liberar_punto(
             detail=f"La sesión ya está {sesion.estado}. No hay nada que liberar."
         )
 
-    sesion.estado = "LIBERADA_ADMIN"
-    sesion.hora_fin = datetime.now()
-
-    _registrar_evento(
-        db, sesion, current_user, "SEGURIDAD",
-        "LIBERACION_PUNTO",
-        f"Punto liberado: {sesion.punto_control} | Ocupaba: {sesion.usuario_nombre} "
-        f"| Razón: {data.razon.strip()}", data.razon.strip(),
-    )
+    crud_sesion.liberar_sesion(db, sesion, current_user, data.razon.strip())
     db.commit()
     db.refresh(sesion)
 

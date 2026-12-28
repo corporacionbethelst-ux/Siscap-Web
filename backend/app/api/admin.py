@@ -27,7 +27,7 @@ def listar_usuarios(
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(verify_admin)
 ):
-    return crud_admin.get_usuarios(db)
+    return crud_admin.get_usuarios(db, current_user)
 
 @router.post("/usuarios", response_model=UsuarioAdminResponse, status_code=status.HTTP_201_CREATED)
 def crear_usuario(
@@ -36,7 +36,7 @@ def crear_usuario(
     current_user: Usuario = Depends(verify_admin)
 ):
     try:
-        return crud_admin.crear_usuario(db, data)
+        return crud_admin.crear_usuario(db, data, current_user)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
@@ -48,7 +48,7 @@ def actualizar_usuario(
     current_user: Usuario = Depends(verify_admin)
 ):
     try:
-        return crud_admin.actualizar_usuario(db, usuario_id, data)
+        return crud_admin.actualizar_usuario(db, usuario_id, data, current_user)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
