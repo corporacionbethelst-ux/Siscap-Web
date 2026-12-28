@@ -6,6 +6,7 @@ from app.models.models import (
     EmpresaForanea,
     Gerencia,
     MovimientoVisitante,
+    PermisoVisitante,
     Sesion,
     Visitante,
 )
@@ -27,6 +28,7 @@ def crear_visitante(db: Session, data):
         tipo_visitante=data.tipo_visitante,
         estatus="ACTIVO"
     )
+    db_visitante.permisos.append(PermisoVisitante(puede_editar=True))
     db.add(db_visitante)
     db.commit()
     db.refresh(db_visitante)
@@ -45,6 +47,7 @@ def registrar_movimiento_visitante(db: Session, sesion: Sesion, data):
     ahora = datetime.now()
     movimiento = MovimientoVisitante(
         sesion_id=sesion.id,
+        departamento_id=sesion.departamento_id,
         fecha=ahora.date(),
         hora=ahora.strftime("%H:%M:%S"),
         cedula=visitante.cedula,

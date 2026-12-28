@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 from app.models.models import Turno
 
 
-def calcular_rango_turno(db: Session, turno_codigo: str, fecha_actual: date = None, hora_actual: str = None):
+def calcular_rango_turno(db: Session, turno_codigo: str,
+                         fecha_actual: date | None = None, hora_actual: str | None = None):
     """
     Replica la lógica exacta de tu sistema original de escritorio:
     - Si el turno cruza medianoche y la hora actual es menor a la hora de inicio,

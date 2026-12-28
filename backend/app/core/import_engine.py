@@ -5,7 +5,9 @@ Procesa archivos fila por fila con lógica anti-duplicados robusta.
 import json
 import re
 import time
+from typing import TypedDict
 
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import DataError, IntegrityError
 from sqlalchemy.orm import Session
@@ -16,11 +18,15 @@ from app.models.models import (
     EmpresaForanea,
     Gerencia,
     ImportacionLog,
+    PermisoPersonal,
+    PermisoVehiculo,
+    PermisoVisitante,
     Personal,
     PuntoControl,
     Vehiculo,
     Visitante,
     Zona,
+    id_departamento,
 )
 
 
@@ -46,7 +52,15 @@ def normalizar_cedula(cedula: str) -> str:
     return cedula.strip()
 
 
-TIPOS_IMPORTACION = {
+class TipoMaestro(TypedDict):
+    nombre: str
+    descripcion: str
+    columna_clave: str
+    columnas_requeridas: list[str]
+    mapeo_columnas: dict[str, list[str]]
+
+
+TIPOS_IMPORTACION: dict[str, TipoMaestro] = {
     "PERSONAL": {
         "nombre": "Personal Activo",
         "descripcion": "Empleados, contratistas y personal interno",
@@ -155,7 +169,7 @@ def mapear_columnas(columnas_archivo: list[str], tipo: str) -> dict[str, str | N
     if not config:
         raise ValueError(f"Tipo de importación desconocido: {tipo}")
 
-    mapeo = {}
+    mapeo: dict[str, str | None] = {}
     columnas_normalizadas = {}
     for c in columnas_archivo:
         if not c:
@@ -270,6 +284,25 @@ def _procesar_fila(db: Session, tipo: str, fila: dict, mapeo: dict[str, str | No
         raise ValueError(f"Tipo no soportado: {tipo}")
 
 
+def _guardar_identidad(db, modelo, permiso, clave, datos):
+    """La unicidad es global. Un alta otorga acceso a DPP, una edición lo requiere."""
+    tabla = modelo.__table__
+    identidad_id = db.scalar(select(tabla.c.id).where(tabla.c[clave] == datos[clave]))
+    stmt = insert(modelo).values(**datos)
+    if identidad_id is None:
+        identidad_id = db.scalar(stmt.returning(modelo.id))
+        db.add(permiso(identidad_id=identidad_id, puede_editar=True))
+        return "INSERT"
+
+    acceso = db.query(permiso).filter_by(
+        departamento_id=id_departamento(), identidad_id=identidad_id, puede_editar=True,
+    ).with_for_update().first()
+    if not acceso:
+        raise ValueError("Identidad sin permiso de edición en el departamento")
+    db.execute(stmt.on_conflict_do_update(index_elements=[clave], set_=datos))
+    return "UPDATE"
+
+
 def _upsert_personal(db: Session, valores: dict) -> str:
     cedula = normalizar_cedula(valores["cedula"])
     nombres = valores["nombres"].upper()
@@ -278,28 +311,12 @@ def _upsert_personal(db: Session, valores: dict) -> str:
     tipo = valores.get("tipo", "INTERNO").upper()
     estatus = valores.get("estatus", "ACTIVO").upper()
 
-    # Verificamos si existe para saber si contar como INSERT o UPDATE
-    existente = db.query(Personal).filter(Personal.cedula == cedula).first()
-
-    stmt = insert(Personal).values(
-        cedula=cedula, nombres=nombres, empresa=empresa, gerencia=gerencia, tipo=tipo, estatus=estatus
-    )
-
-    if existente:
-        do_update = stmt.on_conflict_do_update(
-            index_elements=['cedula'],
-            set_=dict(nombres=nombres, empresa=empresa, gerencia=gerencia, tipo=tipo, estatus=estatus)
-        )
-        db.execute(do_update)
-        return "UPDATE"
-    else:
-        db.execute(stmt)
-        return "INSERT"
+    datos = dict(cedula=cedula, nombres=nombres, empresa=empresa, gerencia=gerencia, tipo=tipo, estatus=estatus)
+    return _guardar_identidad(db, Personal, PermisoPersonal, "cedula", datos)
 
 
 def _upsert_vehiculos(db: Session, valores: dict) -> str:
     placa = normalizar_placa(valores["placa"])
-    existente = db.query(Vehiculo).filter(Vehiculo.placa == placa).first()
 
     datos = {
         "placa": placa, "modelo": valores.get("modelo") or None, "marca": valores.get("marca") or None,
@@ -308,19 +325,12 @@ def _upsert_vehiculos(db: Session, valores: dict) -> str:
         "observacion": valores.get("observacion") or None
     }
 
-    stmt = insert(Vehiculo).values(**datos)
-    if existente:
-        db.execute(stmt.on_conflict_do_update(index_elements=['placa'], set_=datos))
-        return "UPDATE"
-    else:
-        db.execute(stmt)
-        return "INSERT"
+    return _guardar_identidad(db, Vehiculo, PermisoVehiculo, "placa", datos)
 
 
 def _upsert_visitantes(db: Session, valores: dict) -> str:
     cedula = normalizar_cedula(valores["cedula"])
     nombres = valores["nombres"].upper()
-    existente = db.query(Visitante).filter(Visitante.cedula == cedula).first()
 
     datos = {
         "cedula": cedula, "nombres": nombres,
@@ -329,13 +339,7 @@ def _upsert_visitantes(db: Session, valores: dict) -> str:
         "tipo_visitante": valores.get("tipo_visitante", "VISITANTE").upper()
     }
 
-    stmt = insert(Visitante).values(**datos)
-    if existente:
-        db.execute(stmt.on_conflict_do_update(index_elements=['cedula'], set_=datos))
-        return "UPDATE"
-    else:
-        db.execute(stmt)
-        return "INSERT"
+    return _guardar_identidad(db, Visitante, PermisoVisitante, "cedula", datos)
 
 
 def _upsert_catalogo(db: Session, tipo: str, valores: dict) -> str:

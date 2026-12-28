@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.auth import get_current_user
@@ -42,7 +43,11 @@ def crear_visitante(
     existente = crud_visitante.get_visitante_by_cedula(db, data.cedula)
     if existente:
         raise HTTPException(status_code=400, detail="La cédula ya está registrada")
-    return crud_visitante.crear_visitante(db, data)
+    try:
+        return crud_visitante.crear_visitante(db, data)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="No se pudo registrar esta identidad") from exc
 
 
 # ============================================================

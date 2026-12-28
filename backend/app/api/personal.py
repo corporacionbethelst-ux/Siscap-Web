@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 # FIX CRÍTICO (C1): las 3 rutas de /api/personal estaban SIN autenticación.
@@ -36,4 +37,8 @@ def crear_personal(
     db_personal = crud_personal.get_personal_by_cedula(db, cedula=personal.cedula)
     if db_personal:
         raise HTTPException(status_code=400, detail="La cédula ya está registrada")
-    return crud_personal.create_personal(db, personal=personal)
+    try:
+        return crud_personal.create_personal(db, personal=personal)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(status_code=409, detail="No se pudo registrar esta identidad") from exc

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.db.session import get_db
-from app.models.models import Usuario
+from app.models.models import AlcanceSala, Usuario, id_departamento
 
 settings = get_settings()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -66,6 +66,11 @@ async def get_current_user(
     usuario = db.query(Usuario).filter(Usuario.usuario == username).first()
     if usuario is None:
         raise credentials_exception
+    # La revocación de DPP también cubre las rutas de consulta compartidas de v6.
+    if usuario.rol == ROL_SALA and not db.query(AlcanceSala).filter_by(
+        sala_id=usuario.departamento_id, departamento_visible_id=id_departamento()
+    ).first():
+        raise HTTPException(status_code=403, detail="Sala sin acceso a DPP")
     return usuario
 
 

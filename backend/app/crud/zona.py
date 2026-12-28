@@ -60,7 +60,7 @@ def get_zona_by_nombre(db: Session, nombre: str):
     return db.query(Zona).filter(Zona.nombre == nombre).first()
 
 
-def crear_zona(db: Session, nombre: str, descripcion: str = None):
+def crear_zona(db: Session, nombre: str, descripcion: str | None = None):
     existente = db.query(Zona).filter(Zona.nombre == nombre.upper().strip()).first()
     if existente:
         raise ValueError(f"La zona '{nombre}' ya existe")
@@ -112,7 +112,7 @@ def actualizar_zona(db: Session, zona_id: int, data) -> Zona:
 # ============================================================
 # PUNTOS DE CONTROL
 # ============================================================
-def get_puntos_control(db: Session, zona_id: int = None):
+def get_puntos_control(db: Session, zona_id: int | None = None):
     """Lista puntos de control, opcionalmente filtrados por zona."""
     query = db.query(PuntoControl).filter(PuntoControl.estatus == "ACTIVO")
     if zona_id is not None:
@@ -124,7 +124,7 @@ def get_punto_control_by_id(db: Session, punto_id: int):
     return db.query(PuntoControl).filter(PuntoControl.id == punto_id).first()
 
 
-def crear_punto_control(db: Session, nombre: str, zona_id: int = None):
+def crear_punto_control(db: Session, nombre: str, zona_id: int | None = None):
     existente = db.query(PuntoControl).filter(
         PuntoControl.nombre == nombre.upper().strip()
     ).first()
@@ -176,7 +176,7 @@ def get_puntos_control_con_estado(db: Session):
     for punto in puntos:
         # Buscar si hay una sesión ACTIVA en este punto de control
         sesion_activa = db.query(Sesion).filter(
-            Sesion.punto_control == punto.nombre,
+            Sesion.punto_control_id == punto.id,
             Sesion.estado == "ACTIVA"
         ).first()
 

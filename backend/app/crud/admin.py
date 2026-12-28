@@ -8,6 +8,7 @@ from app.models.models import (
     PuntoControl,
     Sesion,
     Usuario,
+    id_departamento,
 )
 from app.schemas.admin import UsuarioCreate, UsuarioUpdate
 
@@ -32,6 +33,7 @@ def crear_usuario(db: Session, data: UsuarioCreate):
         password=get_password_hash(data.password),
         nombre_completo=data.nombre_completo,
         rol=data.rol,
+        departamento_id=id_departamento("SS" if data.rol == "OBSERVADOR_SALA" else "DPP"),
         estatus="ACTIVO"
     )
     db.add(usuario)
@@ -52,6 +54,8 @@ def actualizar_usuario(db: Session, usuario_id: int, data: UsuarioUpdate):
     elif "password" in update_data:
         del update_data["password"]
 
+    if update_data.get("rol"):
+        update_data["departamento_id"] = id_departamento("SS" if update_data["rol"] == "OBSERVADOR_SALA" else "DPP")
     for field, value in update_data.items():
         setattr(usuario, field, value)
 

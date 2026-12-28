@@ -1,7 +1,9 @@
-# SISCAP · Modelo propuesto para la Fase 1
+# SISCAP · Modelo departamental de la Fase 1
 
-**Pendiente de aprobación.** La migración `0001_siscap_v6` únicamente representa v6.
-Los diagramas muestran las claves y relaciones propuestas que cambian el alcance de los datos.
+La revisión `0002_departamentos` añade seis tablas al esquema de 18 tablas de v6.
+DPP y Sala Situacional permanecen activos. CENTRAL se registra como próximamente.
+Los dos departamentos aún sin nombre quedan fuera del catálogo hasta su definición.
+
 PK indica clave primaria, FK indica clave foránea y UK indica unicidad.
 
 ## Operaciones y turnos
@@ -12,7 +14,7 @@ erDiagram
     departamentos ||--o{ puntos_control : administra
     zonas o|--o{ puntos_control : agrupa
     departamentos ||--o{ usuarios : adscribe
-    usuarios ||--o{ sesiones : abre
+    usuarios o|--o{ sesiones : abre
     puntos_control ||--o{ sesiones : recibe
     sesiones ||--o{ movimientos_personal : registra
     sesiones ||--o{ movimientos_materiales : registra
@@ -73,7 +75,7 @@ erDiagram
 - Cada departamento tiene tipo operativo, observación o central y estado activo, próximamente o inactivo. Los nombres de zona y punto son únicos dentro de su departamento. La zona sigue siendo opcional y nunca bloquea un turno.
 - Un índice único parcial sobre `punto_control_id` para `estado = 'ACTIVA'` conserva el bloqueo por punto físico. Dos puntos distintos llamados PRINCIPAL pueden operar en departamentos distintos. Un punto físico compartido requeriría un único identificador y una política explícita de uso compartido.
 - Guardar `departamento_id` en sesiones y movimientos permite filtrar el histórico aun cuando cambie la adscripción del usuario. La API lo obtiene del recurso autorizado. Claves compuestas `(departamento_id, zona_id)`, `(departamento_id, punto_control_id)` y `(departamento_id, sesion_id)` apuntan a pares únicos `(departamento_id, id)` en sus respectivos padres. Impiden mezclar departamentos. Conservar los nombres históricos y añadir índices por departamento y fecha.
-- Para cada operación se validan usuario activo, rol, departamento y autorización sobre la sesión solicitada. El operador tiene un único departamento. Las credenciales reflejan el ámbito y el servidor vuelve a verificarlo.
+- Durante la transición, las consultas ORM de la API v6 se limitan a la operación de DPP. El cambio de ámbito en JWT y los permisos de gestión de Central corresponden a la Fase 2. No habilitar nuevas áreas operativas hasta completar esa autorización.
 
 ## Visibilidad, auditoría y maestros
 
@@ -81,15 +83,18 @@ erDiagram
 erDiagram
     departamentos ||--o{ alcances_sala : observa_desde
     departamentos ||--o{ alcances_sala : visible_en
-    usuarios ||--o{ eventos : actua
+    usuarios o|--o{ eventos : actua
     sesiones o|--o{ eventos : contextualiza
     eventos ||--o{ eventos_departamentos : afecta
     departamentos ||--o{ eventos_departamentos : registra
-    usuarios ||--o{ importacion_logs : ejecuta
+    usuarios o|--o{ importacion_logs : ejecuta
     departamentos ||--o{ importacion_logs : recibe
-    departamentos ||--o{ personal : administra
-    departamentos ||--o{ visitantes : administra
-    departamentos ||--o{ vehiculos : administra
+    departamentos ||--o{ permisos_personal : autoriza
+    personal ||--o{ permisos_personal : comparte
+    departamentos ||--o{ permisos_visitantes : autoriza
+    visitantes ||--o{ permisos_visitantes : comparte
+    departamentos ||--o{ permisos_vehiculos : autoriza
+    vehiculos ||--o{ permisos_vehiculos : comparte
     alcances_sala {
         int sala_id PK, FK
         int departamento_visible_id PK, FK
@@ -114,30 +119,41 @@ erDiagram
     }
     personal {
         int id PK
-        int departamento_id FK
-        string cedula
+        string cedula UK
+    }
+    permisos_personal {
+        int departamento_id PK, FK
+        int identidad_id PK, FK
+        boolean puede_editar
     }
     visitantes {
         int id PK
-        int departamento_id FK
-        string cedula
+        string cedula UK
+    }
+    permisos_visitantes {
+        int departamento_id PK, FK
+        int identidad_id PK, FK
+        boolean puede_editar
     }
     vehiculos {
         int id PK
-        int departamento_id FK
-        string placa
+        string placa UK
+    }
+    permisos_vehiculos {
+        int departamento_id PK, FK
+        int identidad_id PK, FK
+        boolean puede_editar
     }
 ```
 
-- Sala Situacional comienza con acceso de lectura a DPP. El gestor central consulta todos los departamentos. Las acciones de gestión requieren permisos explícitos. Cada lectura o escritura transversal registra actor, alcance, acción, motivo e instante, incluso sin sesión. Los eventos históricos conservan el usuario textual si no se identifica al actor de forma inequívoca.
-- **Decisión propuesta para aprobación** — maestros privados por departamento. Unicidad de `(departamento_id, cedula)` en personal y visitantes, y de `(departamento_id, placa)` en vehículos. El motor UPSERT utilizaría esas mismas claves. Central agrega movimientos y distingue registros por departamento. Si se necesitan conteos de personas únicas entre áreas, conviene usar identidades globales y tablas de asignación con permisos por departamento. Esa alternativa debe decidirse antes de migrar.
-- Gerencias, empresas, condiciones, direcciones, estatus y turnos seguirían como referencias compartidas. No se presupone una jerarquía entre gerencias y departamentos.
+- Cada catálogo mantiene su identidad global por cédula o placa. Personal y visitantes siguen siendo catálogos distintos. La migración conserva los identificadores y evita fusionar fichas históricas.
+- La existencia de una asignación permite consultar la ficha desde el departamento. La edición requiere además `puede_editar` y el rol correspondiente. Los registros anteriores y las altas de v6 reciben asignación a DPP. Una importación sin permiso se registra como error de fila sin sobrescribir ni duplicar la identidad. Las altas manuales detectan conflictos.
+- Sala tiene acceso inicial de lectura a DPP. Las rutas de proyección de Sala comprueban esa asignación para el observador. El usuario ADMIN conserva sus permisos. Los movimientos quedan vinculados al departamento de la sesión aunque cambien las asignaciones de los catálogos.
+- Los eventos admiten varios departamentos afectados y conservan usuario y detalle originales. Si el texto histórico no identifica al actor se mantiene `actor_id` vacío. Los nuevos cierres, liberaciones y aperturas forzadas registran el actor, el alcance y el motivo aportado.
+- Gerencias, empresas, condiciones, direcciones, estatus y turnos siguen como referencias compartidas.
 
-## Transición propuesta
+## Siguientes fases
 
-1. Ensayar en una copia restaurada, inventariar puntos por nombre normalizado y detener la migración si hay sesiones sin coincidencia o con coincidencias ambiguas. Resolverlas sin descartar historia.
-2. Crear los departamentos por código estable. Asociar la operación histórica, eventos y maestros a DPP. Mantener los operadores en DPP, adscribir observadores a Sala con acceso inicial a DPP y revisar los administradores sin elevar privilegios automáticamente.
-3. Completar claves por lotes repetibles, comparar totales y detectar discrepancias entre sesiones, puntos y movimientos. Validar primero las claves nuevas y el bloqueo antes de sustituir el índice anterior.
-4. Probar la reversión en copia aislada. Si ya hay datos de varios departamentos con nombres o identificadores coincidentes, detener el retorno al esquema global y usar el plan de respaldo y conciliación aprobado. Nunca fusionar ni eliminar registros automáticamente.
+El Departamento Central se dedicará a consolidación y gestión auditada. Su primera vista tendrá actualizaciones en tiempo real. La API de consolidación, las credenciales con ámbito departamental y la interfaz quedan pendientes de sus fases respectivas.
 
-Antes de implementar quedan por acordar los dos nombres y funciones, el alcance operativo de Central, la política de maestros y la necesidad de actualizaciones en tiempo real.
+Consultar la [guía de migraciones](../backend/migrations/README) para el ensayo, la conciliación de nombres históricos y la reversión.

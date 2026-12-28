@@ -74,7 +74,7 @@ def panorama(db: Session = Depends(get_db), current_user: Usuario = Depends(veri
     sesiones_activas = (
         db.query(Sesion).filter(Sesion.estado == "ACTIVA").all()
     )
-    activos_map = {s.punto_control for s in sesiones_activas}
+    activos_map = {s.punto_control_id for s in sesiones_activas}
     puntos = db.query(PuntoControl).all()
     zonas = db.query(Zona).filter(Zona.estatus == "ACTIVO").all()
 
@@ -85,7 +85,7 @@ def panorama(db: Session = Depends(get_db), current_user: Usuario = Depends(veri
         "fecha": hoy.isoformat(),
         "total_puntos": len(puntos),
         "puntos_activos": len(activos_map),
-        "puntos_inactivos": len([p for p in puntos if p.nombre not in activos_map and p.estatus == "ACTIVO"]),
+        "puntos_inactivos": len([p for p in puntos if p.id not in activos_map and p.estatus == "ACTIVO"]),
         "zonas": [z.nombre for z in zonas],
         "turnos_abiertos_hoy": len(sesiones_activas),
         "movimientos_hoy": {
