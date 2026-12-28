@@ -156,8 +156,11 @@ def _eventos(f):
     return stmt
 
 
-def eventos(db, f, limite, offset, auditoria):
+def eventos(db, f, limite, offset, auditoria, hasta_id=None):
     stmt = _eventos(f)
+    if hasta_id is not None:
+        # Las propias lecturas se auditan. Mantener estable el inicio al paginar.
+        stmt = stmt.where(Evento.id <= hasta_id)
     if not auditoria:
         stmt = stmt.where(Evento.tipo_evento == "SEGURIDAD")
     stmt = stmt.order_by(Evento.id.desc(), EventoDepartamento.departamento_id).limit(limite).offset(offset)

@@ -1,3 +1,4 @@
+import { useRutaOperativa } from '../config/departamentos';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +13,7 @@ import {
 
 export default function PersonalPage() {
   const navigate = useNavigate();
+  const base = useRutaOperativa();
   const { sesionActiva } = useAuthStore();
   const queryClient = useQueryClient();
 
@@ -24,9 +26,9 @@ export default function PersonalPage() {
   useEffect(() => {
     if (!sesionActiva) {
       toast.error('Debe abrir un turno primero');
-      navigate('/dept/proteccion-prevencion');
+      navigate(base);
     }
-  }, [sesionActiva, navigate]);
+  }, [sesionActiva, navigate, base]);
 
   // Cargar movimientos del turno
   const { data: movimientos = [], isLoading: cargandoMovimientos } = useQuery({
@@ -58,7 +60,7 @@ export default function PersonalPage() {
       toast.error(msg);
       // Preguntar si desea registrar
       if (confirm(`${msg}. ¿Desea registrar esta cédula ahora?`)) {
-        navigate('/dept/proteccion-prevencion/personal/registro', { state: { cedula: cedula.trim() } });
+        navigate(`${base}/personal/registro`, { state: { cedula: cedula.trim() } });
       }
     } finally {
       setBuscando(false);
@@ -92,7 +94,7 @@ export default function PersonalPage() {
     <div className="p-6 max-w-7xl mx-auto">
       {/* Botón Volver al Dashboard */}
       <button
-        onClick={() => navigate('/dept/proteccion-prevencion/dashboard')}
+        onClick={() => navigate(`${base}/dashboard`)}
         className="flex items-center gap-2 text-slate-600 hover:text-slate-900 mb-4 font-medium transition-colors"
       >
         <ArrowLeft className="w-5 h-5" />
@@ -143,7 +145,7 @@ export default function PersonalPage() {
             {buscando ? 'Buscando...' : <><SearchIcon className="w-5 h-5" /> BUSCAR</>}
           </button>
           <button
-            onClick={() => navigate('/dept/proteccion-prevencion/personal/registro')}
+            onClick={() => navigate(`${base}/personal/registro`)}
             className="px-6 py-3 bg-green-600 hover:bg-green-700 text-white rounded-lg font-semibold flex items-center gap-2"
           >
             <Plus className="w-5 h-5" /> REGISTRAR NUEVO

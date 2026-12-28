@@ -5,7 +5,7 @@ export interface Zona {
   nombre: string;
   descripcion: string | null;
   estatus: string;
-  fecha_registro: string;
+  fecha_registro: string | null;
   en_uso?: boolean;
   usuario_en_uso?: string | null;
   sesion_id?: number | null;

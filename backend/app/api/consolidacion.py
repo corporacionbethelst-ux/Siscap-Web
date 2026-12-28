@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.responses import StreamingResponse
 from openpyxl import Workbook
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.security import oauth2_scheme, require_central
@@ -15,7 +16,7 @@ from app.core.tiempo_real import transmitir
 from app.crud import consolidacion as crud
 from app.crud.sesion import liberar_sesion
 from app.db.session import get_db
-from app.models.models import Sesion, Usuario
+from app.models.models import PuntoControl, Sesion, Usuario, Zona
 from app.schemas.central import Liberacion
 
 router = APIRouter(prefix="/api/consolidacion", tags=["Consolidación"])
@@ -40,6 +41,30 @@ def filtros(actor: Actor, db: BD, valores: dict = Depends(parametros)):
 
 
 Filtro = Annotated[crud.Filtros, Depends(filtros)]
+
+
+@router.get("/puntos")
+def puntos(db: BD, actor: Actor, f: Filtro):
+    """Opciones de filtro para todas las áreas en una única consulta, sin cargar cuentas."""
+    stmt = (
+        select(
+            PuntoControl.id,
+            PuntoControl.departamento_id,
+            PuntoControl.nombre,
+            PuntoControl.zona_id,
+            Zona.nombre.label("zona"),
+        )
+        .outerjoin(Zona, Zona.id == PuntoControl.zona_id)
+        .where(PuntoControl.departamento_id.in_(f.departamentos))
+        .order_by(PuntoControl.nombre, PuntoControl.id)
+    )
+    if f.zona_id is not None:
+        stmt = stmt.where(PuntoControl.zona_id == f.zona_id)
+    if f.punto_id is not None:
+        stmt = stmt.where(PuntoControl.id == f.punto_id)
+    datos = [dict(r) for r in db.execute(stmt).mappings()]
+    crud.registrar_consulta(db, actor, f, "CONSULTAR_PUNTOS", "Selección de puntos de control")
+    return datos
 
 
 @router.get("/resumen")
@@ -78,12 +103,21 @@ def eventos(
     limite: Limite = 200,
     offset: Inicio = 0,
     auditoria: bool = False,
+    hasta_id: Annotated[int | None, Query(gt=0)] = None,
     valores: dict = Depends(parametros),
 ):
     f = crud.filtrar(db, **valores, auditoria=auditoria)
-    datos = crud.eventos(db, f, limite, offset, auditoria)
+    datos = crud.eventos(db, f, limite, offset, auditoria, hasta_id)
     crud.registrar_consulta(
-        db, actor, f, "EVENTOS", "Revisión de eventos", auditoria=auditoria, limite=limite, offset=offset
+        db,
+        actor,
+        f,
+        "EVENTOS",
+        "Revisión de eventos",
+        auditoria=auditoria,
+        limite=limite,
+        offset=offset,
+        hasta_id=hasta_id,
     )
     return datos
 

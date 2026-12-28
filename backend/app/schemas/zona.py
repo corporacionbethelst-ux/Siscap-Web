@@ -21,7 +21,7 @@ class ZonaUpdate(BaseModel):
 class ZonaResponse(ZonaBase):
     id: int
     estatus: str
-    fecha_registro: datetime
+    fecha_registro: datetime | None
     # Campos heredados del modelo antiguo "zona en uso" (obsoletos desde v6.0:
     # el bloqueo es por PUNTO DE CONTROL, no por zona). Se conservan como
     # opcionales con default para no romper clientes antiguos.

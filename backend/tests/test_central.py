@@ -11,7 +11,7 @@ from openpyxl import load_workbook
 from sqlalchemy import event
 
 from app.core.tiempo_real import transmitir
-from app.models.models import Evento, Usuario
+from app.models.models import Evento, Usuario, Zona
 from tests.conftest import token_for
 
 AREAS = "/api/departamentos"
@@ -39,7 +39,17 @@ def asignar(client, admin, area, uid, rol="OPERADOR"):
 
 
 def test_acceso_central(client, auth_sala, auth_operador):
-    for ruta in (AREAS, "/resumen", "/tendencias", "/movimientos", "/sesiones", "/eventos", "/exportar", "/stream"):
+    for ruta in (
+        AREAS,
+        "/puntos",
+        "/resumen",
+        "/tendencias",
+        "/movimientos",
+        "/sesiones",
+        "/eventos",
+        "/exportar",
+        "/stream",
+    ):
         url = ruta if ruta == AREAS else CENTRAL + ruta
         assert client.get(url).status_code == 401
         for actor in (auth_sala, auth_operador):
@@ -82,6 +92,11 @@ def turnos(client, auth_admin, auth_operador, apertura_payload):
     assert asignar(client, auth_admin, area, uid).status_code == 200
     r = client.post("/api/auth/login", data={"username": "otro", "password": cuenta["password"]})
     otro = {"Authorization": "Bearer " + r.json()["access_token"]}
+    perfil = client.get("/api/auth/me", headers=otro).json()
+    assert perfil["departamento"]["id"] == perfil["departamento_id"] == area
+    assert perfil["departamento"]["codigo"] == "ENSAYO"
+    assert "password" not in perfil
+    assert client.get(AREAS, headers=otro).status_code == 403
     assert client.get("/api/personal/", headers=otro).json() == []
     assert client.post(APERTURA, headers=otro, json=apertura_payload).status_code == 400
     for persona in client.get("/api/personal/", headers=auth_operador).json():
@@ -184,6 +199,8 @@ def test_consolidacion_y_exportar(client, auth_admin, turnos, motor):
     assert obtener("resumen", desde="2025-03-01", hasta="2025-01-01").status_code == 422
     assert obtener("movimientos", hasta="2000-01-01").json() == []
     filtros = dict(zona_id=punto["zona_id"], punto_id=punto["id"])
+    puntos = obtener("puntos", departamento_id=area).json()
+    assert len(puntos) == 1 and puntos[0]["id"] == punto["id"] and puntos[0]["zona_id"] == punto["zona_id"]
     assert obtener("tendencias", **filtros).json()[0]["entradas"] == 1
     filas = obtener("movimientos", **filtros).json()
     assert len(filas) == 1 and filas[0]["sesion_id"] == sesion
@@ -288,3 +305,31 @@ def test_cambio_de_rol_desde_admin_respeta_turnos_y_auditoria(client, auth_admin
     ids = mapa(client, auth_admin)
     eventos = client.get(CENTRAL + "/eventos?auditoria=true", headers=auth_admin).json()
     assert {e["departamento_id"] for e in eventos if e["accion"] == "EDITAR_USUARIO"} == {ids["DPP"], ids["SS"]}
+
+
+def test_auditoria_paginada_no_se_desplaza_con_sus_lecturas(client, auth_admin):
+    ids = mapa(client, auth_admin)
+    for _ in range(4):
+        assert client.get(AREAS, headers=auth_admin).status_code == 200
+    url = CENTRAL + "/eventos"
+    params = {"departamento_id": ids["DPP"], "auditoria": True, "limite": 4}
+    primera = client.get(url, params=params, headers=auth_admin).json()
+    assert len(primera) == 4
+    params.update(hasta_id=primera[0]["id"], offset=2, limite=2)
+    assert client.get(url, params=params, headers=auth_admin).json() == primera[2:]
+
+
+def test_perfil_sin_fecha_historica(client, db, auth_admin, auth_operador):
+    db.query(Usuario).filter_by(rol="OPERADOR").update({"fecha_creacion": None})
+    db.commit()
+    perfil = client.get("/api/auth/me", headers=auth_operador).json()
+    assert perfil["fecha_creacion"] is None and perfil["departamento"]["codigo"] == "DPP"
+    cuentas = client.get("/api/admin/usuarios", headers=auth_admin).json()
+    assert any(u["rol"] == "OPERADOR" and u["fecha_creacion"] is None for u in cuentas)
+
+
+def test_zona_historica_disponible_sin_fecha(client, db, auth_operador):
+    db.query(Zona).update({"fecha_registro": None})
+    db.commit()
+    zonas = client.get("/api/zonas/", headers=auth_operador).json()
+    assert zonas[0]["nombre"] == "Macagua" and zonas[0]["fecha_registro"] is None

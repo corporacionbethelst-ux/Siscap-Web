@@ -1,3 +1,4 @@
+import { useRutaOperativa } from '../config/departamentos';
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
@@ -7,6 +8,7 @@ import { User, Building, Briefcase, ArrowLeft } from 'lucide-react';
 
 export default function PersonalRegistro() {
   const navigate = useNavigate();
+  const base = useRutaOperativa();
   const location = useLocation();
   const cedulaInicial = (location.state as any)?.cedula || '';
 
@@ -23,7 +25,7 @@ export default function PersonalRegistro() {
     mutationFn: personalApi.crear,
     onSuccess: (data) => {
       toast.success(`✅ ${data.nombres} registrado correctamente`);
-      navigate('/dept/proteccion-prevencion/personal');
+      navigate(`${base}/personal`);
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.detail || 'Error al registrar');
@@ -42,7 +44,7 @@ export default function PersonalRegistro() {
   return (
     <div className="p-6 max-w-2xl mx-auto">
       <button
-        onClick={() => navigate('/dept/proteccion-prevencion/personal')}
+        onClick={() => navigate(`${base}/personal`)}
         className="flex items-center gap-2 text-slate-600 hover:text-slate-800 mb-4"
       >
         <ArrowLeft className="w-4 h-4" /> Volver al Control de Personal
@@ -120,7 +122,7 @@ export default function PersonalRegistro() {
           <div className="pt-4 flex gap-3">
             <button
               type="button"
-              onClick={() => navigate('/dept/proteccion-prevencion/personal')}
+              onClick={() => navigate(`${base}/personal`)}
               className="flex-1 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg hover:bg-slate-50 font-medium"
             >
               Cancelar

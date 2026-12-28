@@ -6,7 +6,7 @@ export interface Usuario {
   nombre_completo: string;
   rol: string;
   estatus: string;
-  fecha_creacion: string;
+  fecha_creacion: string | null;
 }
 
 export interface CatalogoItem {

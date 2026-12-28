@@ -154,6 +154,6 @@ erDiagram
 
 ## API central
 
-La [API de Central](central.md) ofrece gestión auditada, permisos por departamento y consolidación en tiempo real. La interfaz corresponde a la Fase 3.
+La [API de Central](central.md) ofrece gestión auditada, permisos por departamento y consolidación en tiempo real. La interfaz de la Fase 3 está en `/dept/central`.
 
 Consultar la [guía de migraciones](../backend/migrations/README) para el ensayo, la conciliación de nombres históricos y la reversión.

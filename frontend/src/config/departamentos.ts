@@ -1,75 +1,74 @@
-/**
- * Configuración de Departamentos — Unidad de Seguridad Integral
- * ------------------------------------------------------------------
- * Arquitectura modular: cada departamento es un módulo independiente del
- * frontend con sus propias rutas y páginas. Para registrar un nuevo
- * departamento (ej: Sala Situacional) basta con agregar una entrada aquí.
- */
+import { useParams } from 'react-router-dom';
+import type { User } from '../store/authStore';
 
-export type DeptoStatus = 'activo' | 'proximamente';
-
-export interface Departamento {
-  id: string;
+export type Estado = 'activo' | 'proximamente' | 'inactivo';
+export interface Area {
+  id: number;
   nombre: string;
-  sigla: string;
-  descripcion: string;
-  funciones: string[];
-  icono: 'shield' | 'monitor';
-  color: string; // gradiente tailwind del ícono
-  acentoColor: string; // texto/borde de acento
-  status: DeptoStatus;
-  ruta: string;
+  codigo: string;
+  descripcion: string | null;
+  color: string | null;
+  estado: Estado;
+  orden: number;
+  tipo: 'operativo' | 'observacion' | 'central';
 }
 
-export const UNIDAD = {
-  nombre: 'Unidad de Seguridad Integral',
-  sistema: 'SISCAP Web',
-  version: 'v6.0',
-  lema: 'Control, prevención y respuesta coordinada',
-};
+export const DPP = '/dept/proteccion-prevencion';
+export const SALA = '/dept/sala-situacional';
+export const CENTRAL = '/dept/central';
 
-export const DEPARTAMENTOS: Departamento[] = [
+export const modulos = [
   {
-    id: 'proteccion-prevencion',
+    codigo: 'DPP',
     nombre: 'Departamento de Protección y Prevención',
-    sigla: 'DPP',
+    tipo: 'operativo',
+    ruta: DPP,
     descripcion:
-      'Gestión del control de acceso de personal, materiales y visitantes en múltiples zonas geográficas y puntos de control, con aislamiento de datos por punto, auditoría completa e importación masiva inteligente.',
-    funciones: [
-      'Apertura y cierre de turnos por punto de control',
-      'Control de acceso: Personal, Materiales y Visitantes',
-      'Consulta de datos maestros en tiempo real',
-      'Historial, reportes y exportación a CSV',
-      'Importación masiva robusta (UPSERT) con 9 tipos de datos',
-      'Panel de administración, zonas, usuarios y auditoría',
-    ],
-    icono: 'shield',
-    color: 'from-blue-600 to-indigo-700',
-    acentoColor: 'text-blue-400',
-    status: 'activo',
-    ruta: '/dept/proteccion-prevencion',
+      'Gestione los turnos y registre los accesos de personal, materiales y visitantes en cada punto de control.',
   },
   {
-    id: 'sala-situacional',
+    codigo: 'SS',
     nombre: 'Departamento de Sala Situacional',
-    sigla: 'SS',
+    tipo: 'observacion',
+    ruta: SALA,
     descripcion:
-      'Centro de monitoreo de SOLO LECTURA: proyección global en tiempo real de todos los procesos operativos del Departamento de Protección y Prevención (turnos abiertos, movimientos de personal/materiales/visitantes y trazabilidad de auditoría). No gestiona ni modifica datos; la operación corresponde exclusivamente a DPP. Requiere perfil OBSERVADOR_SALA o ADMIN.',
-    funciones: [
-      'Panorama global de puntos de control y turnos activos',
-      'Consulta consolidada de sesiones/turnos de todos los puntos',
-      'Stream unificado de movimientos (personal, materiales, visitantes)',
-      'Trazabilidad de eventos críticos (apertura/cierre/liberación forzada)',
-      'Exportación de reportes a CSV (solo lectura)',
-    ],
-    icono: 'monitor',
-    color: 'from-emerald-600 to-teal-700',
-    acentoColor: 'text-emerald-400',
-    status: 'activo',
-    ruta: '/dept/sala-situacional',
+      'Supervise los puntos, turnos y movimientos de las áreas autorizadas en una vista de solo lectura.',
   },
-];
+  {
+    codigo: 'CENTRAL',
+    nombre: 'Departamento Central',
+    tipo: 'central',
+    ruta: CENTRAL,
+    descripcion:
+      'Compare la actividad de los departamentos en tiempo real, gestione permisos y consulte la auditoría.',
+  },
+] as const;
 
-export function getDepartamento(id: string): Departamento | undefined {
-  return DEPARTAMENTOS.find((d) => d.id === id);
+export function rutaArea(area: Area) {
+  return modulos.find((m) => m.codigo === area.codigo)?.ruta ?? '/dept/' + area.id;
+}
+
+export const esCentral = (rol?: string) => rol === 'ADMIN' || rol === 'GESTOR_CENTRAL';
+
+export function inicio(user: User) {
+  if (user.rol === 'GESTOR_CENTRAL') return CENTRAL;
+  if (user.rol === 'OBSERVADOR_SALA') return SALA;
+  return rutaArea(user.departamento);
+}
+
+export function permite(user: User, ruta: string) {
+  const [, prefijo, id, pagina] = ruta.split('/');
+  if (prefijo !== 'dept') return false;
+  const raiz = '/dept/' + id;
+  if (raiz === CENTRAL) return esCentral(user.rol) && !ruta.slice(CENTRAL.length + 1).includes('/');
+  if (raiz === SALA) return !pagina && (user.rol === 'ADMIN' || user.rol === 'OBSERVADOR_SALA');
+  if (user.rol !== 'ADMIN' && user.rol !== 'OPERADOR') return false;
+  if (pagina && !/^[a-z-]+$/.test(pagina)) return false;
+  if ((pagina === 'admin' || pagina === 'importacion') && user.rol !== 'ADMIN') return false;
+  return raiz === rutaArea(user.departamento);
+}
+
+export function useRutaOperativa() {
+  const { deptoId } = useParams();
+  return '/dept/' + deptoId;
 }

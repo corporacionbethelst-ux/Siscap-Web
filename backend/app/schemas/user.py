@@ -2,6 +2,8 @@ from datetime import datetime
 
 from pydantic import BaseModel
 
+from app.schemas.central import DepartamentoVista
+
 
 class UsuarioBase(BaseModel):
     usuario: str
@@ -21,7 +23,8 @@ class UsuarioUpdate(BaseModel):
 class UsuarioResponse(UsuarioBase):
     id: int
     departamento_id: int
-    fecha_creacion: datetime
+    departamento: DepartamentoVista
+    fecha_creacion: datetime | None
 
     class Config:
         from_attributes = True

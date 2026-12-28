@@ -1,3 +1,4 @@
+import { useRutaOperativa } from '../config/departamentos';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -48,6 +49,7 @@ function StatCard({ titulo, valor, icono, color, subtitulo }: {
 // ============================================================
 export default function Dashboard() {
   const navigate = useNavigate();
+  const base = useRutaOperativa();
   const { user, sesionActiva, logout, cerrarSesion: limpiarSesionLocal } = useAuthStore();
   const [mostrarModalCerrar, setMostrarModalCerrar] = useState(false);
 
@@ -66,7 +68,7 @@ export default function Dashboard() {
       toast.success('✅ Turno cerrado correctamente');
       limpiarSesionLocal();
       setMostrarModalCerrar(false);
-      navigate('/dept/proteccion-prevencion');
+      navigate(base);
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.detail || 'Error al cerrar turno');
@@ -96,7 +98,7 @@ export default function Dashboard() {
             <Shield className="w-8 h-8 text-blue-500" />
             <div>
               <h1 className="text-xl font-bold">SISCAP Web</h1>
-              <p className="text-xs text-slate-400">Panel Principal</p>
+              <p className="text-xs text-slate-400">{user.departamento.codigo !== 'DPP' && user.departamento.nombre + ' · '}Panel Principal</p>
             </div>
           </div>
           <div className="flex items-center gap-4">
@@ -162,7 +164,7 @@ export default function Dashboard() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
           {/* Módulo: Control de Personal */}
           <button
-            onClick={() => navigate('/dept/proteccion-prevencion/personal')}
+            onClick={() => navigate(`${base}/personal`)}
             className="bg-white rounded-xl shadow-sm p-6 text-left hover:shadow-md hover:border-blue-300 border-2 border-transparent transition-all"
           >
             <Users className="w-10 h-10 text-blue-600 mb-3" />
@@ -174,7 +176,7 @@ export default function Dashboard() {
 
           {/* Módulo: Control de Materiales */}
           <button
-            onClick={() => navigate('/dept/proteccion-prevencion/materiales')}
+            onClick={() => navigate(`${base}/materiales`)}
             className="bg-white rounded-xl shadow-sm p-6 text-left hover:shadow-md hover:border-indigo-300 border-2 border-transparent transition-all"
           >
             <Package className="w-10 h-10 text-indigo-600 mb-3" />
@@ -186,7 +188,7 @@ export default function Dashboard() {
 
           {/* Módulo: Control de Visitantes */}
           <button
-            onClick={() => navigate('/dept/proteccion-prevencion/visitantes')}
+            onClick={() => navigate(`${base}/visitantes`)}
             className="bg-white rounded-xl shadow-sm p-6 text-left hover:shadow-md hover:border-purple-300 border-2 border-transparent transition-all"
           >
             <DoorOpen className="w-10 h-10 text-purple-600 mb-3" />
@@ -198,7 +200,7 @@ export default function Dashboard() {
 
           {/* Módulo: Historial y Reportes */}
           <button
-            onClick={() => navigate('/dept/proteccion-prevencion/historial')}
+            onClick={() => navigate(`${base}/historial`)}
             className="bg-white rounded-xl shadow-sm p-6 text-left hover:shadow-md hover:border-emerald-300 border-2 border-transparent transition-all"
           >
             <ClipboardList className="w-10 h-10 text-emerald-600 mb-3" />
@@ -210,7 +212,7 @@ export default function Dashboard() {
 
           {/* Módulo: Consulta de Datos (NUEVO) */}
           <button
-            onClick={() => navigate('/dept/proteccion-prevencion/consulta')}
+            onClick={() => navigate(`${base}/consulta`)}
             className="bg-white rounded-xl shadow-sm p-6 text-left hover:shadow-md hover:border-sky-300 border-2 border-transparent transition-all"
           >
             <Search className="w-10 h-10 text-sky-600 mb-3" />
@@ -223,7 +225,7 @@ export default function Dashboard() {
           {/* Módulo: Importación Masiva (solo ADMIN) */}
           {user.rol === 'ADMIN' && (
             <button
-              onClick={() => navigate('/dept/proteccion-prevencion/importacion')}
+              onClick={() => navigate(`${base}/importacion`)}
               className="bg-white rounded-xl shadow-sm p-6 text-left hover:shadow-md hover:border-cyan-300 border-2 border-transparent transition-all"
             >
               <Database className="w-10 h-10 text-cyan-600 mb-3" />
@@ -252,7 +254,7 @@ export default function Dashboard() {
           {/* Módulo: Panel de Administración (solo ADMIN) */}
           {user.rol === 'ADMIN' && (
             <button
-              onClick={() => navigate('/dept/proteccion-prevencion/admin')}
+              onClick={() => navigate(`${base}/admin`)}
               className="bg-white rounded-xl shadow-sm p-6 text-left hover:shadow-md hover:border-amber-300 border-2 border-transparent transition-all"
             >
               <Shield className="w-10 h-10 text-amber-600 mb-3" />

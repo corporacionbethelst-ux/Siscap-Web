@@ -1,6 +1,23 @@
-# Departamento Central · API de la Fase 2
+# Departamento Central · Interfaz y API
 
-La revisión `0003_central` activa CENTRAL. DPP conserva su operación por punto y Sala Situacional empieza con acceso de lectura a DPP. Los nombres de nuevas áreas se definen al darlas de alta. La interfaz de Central corresponde a la Fase 3.
+La revisión `0003_central` activa CENTRAL. DPP conserva su operación por punto y Sala Situacional empieza con acceso de lectura a DPP. Los nombres de nuevas áreas se definen al darlas de alta. La Fase 3 utiliza ese mismo esquema.
+
+## Uso del panel
+
+Acceder por el portal o por `/dept/central`. El perfil GESTOR_CENTRAL llega directamente al panel al iniciar sesión. ADMIN puede elegir el módulo en el portal. La URL de una pantalla no concede permisos.
+
+| Vista | Uso |
+| --- | --- |
+| Resumen | Muestra los últimos siete días por defecto. El indicador de conexión distingue la recepción en vivo de los reintentos. Al perder la conexión se consulta el resumen cada 15 segundos hasta restablecer el flujo. |
+| Movimientos | Cronología de personal, materiales y visitantes. Exportar desde esta vista o desde el resumen descarga el resultado filtrado completo dentro del límite del servidor. |
+| Turnos | Estado actual de los puntos. Seleccionar turnos de la página, revisar la lista y confirmar con motivo. Los filtros de fechas se reservan para el histórico. |
+| Eventos | Incidencias de seguridad filtradas por departamento, punto, zona y período. |
+| Auditoría | Consultar actor, motivo y detalle de cada registro. Al paginar se conserva el límite superior del primer resultado. Actualizar vuelve a incluir las consultas más recientes. |
+| Gestión | Seleccionar el área para editar su ficha, crear puntos con zona, configurar Sala y administrar los permisos de las identidades. ADMIN también puede reasignar cuentas. |
+
+Para incorporar un área, crear el departamento con su código oficial, activarlo, añadir puntos con su zona y conceder acceso a las fichas de personal requeridas para el turno. En las cuentas del área de origen, reasignar al operador al nuevo destino. Su siguiente inicio de sesión lo dirigirá a `/dept/<id>`. No hace falta añadir una copia del módulo al frontend.
+
+El portal previo a la autenticación mantiene accesos a DPP, Sala y Central. La lista completa de departamentos se consulta con permisos de gestión. Cada cuenta operativa recibe su propia ficha mediante `/api/auth/me`. Los filtros de zona y punto usan una sola consulta a `GET /api/consolidacion/puntos` sin incluir cuentas de usuarios.
 
 ## Acceso
 
@@ -50,7 +67,7 @@ Las lecturas en `/api/consolidacion` admiten `departamento_id` repetido, `zona_i
 | GET `/tendencias` | Movimientos agregados por día y área con actividad. |
 | GET `/sesiones` | Turnos abiertos con identificadores de sesión, punto y departamento. |
 | GET `/movimientos` | Cronología unificada de las tres categorías. |
-| GET `/eventos` | Eventos de seguridad. Con `auditoria=true` incluye lecturas y gestión de todas las áreas, incluidas SS y CENTRAL. Una fila por par evento y departamento. |
+| GET `/eventos` | Eventos de seguridad. Con `auditoria=true` incluye lecturas y gestión de todas las áreas, incluidas SS y CENTRAL. Una fila por par evento y departamento. El parámetro opcional `hasta_id` excluye registros posteriores al ID indicado. |
 | GET `/exportar` | Movimientos en `formato=csv` o `formato=xlsx`. Más de 50 000 filas devuelve 413. Acotar con filtros. |
 | GET `/stream` | Flujo SSE del panel con los últimos 20 movimientos y 10 eventos críticos. |
 | POST `/liberar` | Recibe `sesiones` con hasta 100 IDs y `razon`. Bloquea en orden, valida el lote completo y registra una liberación por turno. Ante una sesión ausente o cerrada, se conserva todo el lote sin cambios. |

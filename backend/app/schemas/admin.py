@@ -20,7 +20,7 @@ class UsuarioAdminResponse(BaseModel):
     nombre_completo: str
     rol: str
     estatus: str
-    fecha_creacion: datetime
+    fecha_creacion: datetime | None
 
     class Config:
         from_attributes = True

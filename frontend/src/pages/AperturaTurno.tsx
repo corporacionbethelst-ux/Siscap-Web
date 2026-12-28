@@ -1,3 +1,4 @@
+import { useRutaOperativa } from '../config/departamentos';
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -30,6 +31,7 @@ export default function AperturaTurno() {
     }
   }, [location.state]);
   const navigate = useNavigate();
+  const base = useRutaOperativa();
 
   const [zonas, setZonas] = useState<Zona[]>([]);
   const [puntosControl, setPuntosControl] = useState<PuntoControlConEstado[]>([]);
@@ -225,7 +227,7 @@ export default function AperturaTurno() {
       });
       setSesionActiva(sesion);
       toast.success(`✅ Turno abierto en ${zonaSeleccionada} - ${puntoControl}`);
-      navigate('/dept/proteccion-prevencion/dashboard');
+      navigate(`${base}/dashboard`);
     } catch (error: any) {
       const msg = error.response?.data?.detail || 'Error al abrir sesión';
       toast.error(msg);
@@ -248,7 +250,7 @@ export default function AperturaTurno() {
             <Shield className="w-8 h-8 text-blue-500" />
             <div>
               <h1 className="text-xl font-bold">SISCAP Web</h1>
-              <p className="text-xs text-slate-400">Apertura de Turno</p>
+              <p className="text-xs text-slate-400">{user.departamento.codigo !== 'DPP' && user.departamento.nombre + ' · '}Apertura de Turno</p>
             </div>
           </div>
           <div className="flex items-center gap-4">

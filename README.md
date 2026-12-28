@@ -1,6 +1,6 @@
 # 🛡️ SISCAP Web — Sistema de Control de Acceso y Personal
 
-**Versión:** 6.0 · **Unidad:** Seguridad Integral · **Departamento activo:** Protección y Prevención
+**Versión:** 6.0 · **Unidad:** Seguridad Integral · **Módulos** · Protección y Prevención, Sala Situacional y Central
 
 Aplicación web para el control de acceso, materiales y visitantes en puntos de control, con apertura/cierre de turno validado, auditoría de eventos e importación masiva de datos maestros.
 
@@ -15,11 +15,11 @@ Aplicación web para el control de acceso, materiales y visitantes en puntos de 
 
 **Organización del backend:** `api/` (rutas por módulo), `crud/` (acceso a datos), `models/` (tablas), `schemas/` (validación), `core/` (config, seguridad, motor UPSERT de importación).
 
-**Fase 2.** La [API del Departamento Central](docs/central.md) ofrece consolidación en tiempo real, gestión auditada, permisos por departamento y exportaciones. El [modelo departamental](docs/modelo-departamental.md) conserva las identidades globales. DPP y Sala Situacional mantienen su interfaz. La interfaz central queda para la Fase 3.
+**Fase 3.** El [Departamento Central](docs/central.md) está disponible en `/dept/central` para ADMIN y GESTOR_CENTRAL. Incluye resumen en vivo, filtros combinados, movimientos, turnos, eventos, auditoría y gestión de accesos. El [modelo departamental](docs/modelo-departamental.md) conserva las identidades globales y el bloqueo por punto. DPP y Sala Situacional mantienen sus rutas.
 
 La API requiere la migración `0003_central`. ADMIN puede delegar la gestión a GESTOR_CENTRAL. Los usuarios con tokens anteriores necesitan iniciar sesión de nuevo para entrar a Central.
 
-**Modularidad por departamento:** el frontend registra departamentos en `frontend/src/config/departamentos.ts`. Cada departamento nuevo (p. ej. **Sala Situacional**) se monta como rutas/hijos propios sin tocar los módulos de Protección y Prevención. En backend, los routers FastAPI se registran independientemente en `app/main.py`.
+**Rutas por cuenta.** El portal público ofrece las tres entradas conocidas. Tras iniciar sesión, la API identifica el departamento de la cuenta y entrega el catálogo completo únicamente a los perfiles de Central. Los nuevos departamentos operativos utilizan `/dept/<id>` y las mismas páginas de turnos, movimientos y consultas. El operador puede entrar directamente por `/login`. Las rutas cortas de DPP siguen disponibles.
 
 ## 🔐 Reglas de negocio críticas
 
@@ -67,7 +67,19 @@ docker compose -f docker-compose.production.yml --env-file .env.production.local
 
 Coloque sus certificados en `nginx/ssl/fullchain.pem` y `nginx/ssl/privkey.pem` (ignorados por git). El proxy aplica HSTS, rate limiting (login 5 r/m) y redirige HTTP→HTTPS.
 
-## Pruebas y migraciones · Fase 2
+## Pruebas y migraciones · Fase 3
+
+Esta fase usa el esquema `0003_central` sin cambios de tablas. Actualizar también la API para incluir el departamento en el perfil, las opciones de puntos y la paginación estable de auditoría.
+
+Desde `frontend/` con Node.js 20
+
+```bash
+npm ci
+npm test
+npm run build
+```
+
+En desarrollo, Vite usa `http://localhost:8000` para la API. En producción se usa el mismo origen bajo `/api/` a través de Nginx. Para otra ubicación definir `VITE_API_URL` con el origen del backend al compilar.
 
 **Para una base v6 con datos**, seguir la [guía de adopción y recuperación](backend/migrations/README)
 antes de ejecutar Alembic. La primera revisión representa el esquema existente.

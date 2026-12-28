@@ -1,3 +1,4 @@
+import { useRutaOperativa } from '../config/departamentos';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import {
 
 export default function Admin() {
   const navigate = useNavigate();
+  const base = useRutaOperativa();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'zonas' | 'puntos' | 'usuarios' | 'catalogos' | 'sesiones' | 'eventos'>('zonas');
 
@@ -24,7 +26,7 @@ export default function Admin() {
   return (
     <div className="p-6 max-w-7xl mx-auto">
       <button
-        onClick={() => navigate('/dept/proteccion-prevencion/dashboard')}
+        onClick={() => navigate(`${base}/dashboard`)}
         className="flex items-center gap-2 text-slate-600 hover:text-slate-900 mb-4 font-medium transition-colors"
       >
         <ArrowLeft className="w-5 h-5" />
