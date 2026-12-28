@@ -80,34 +80,54 @@ jobs:
     name: Ensayo de Compose (HTTPS, SSE e importación entre instancias)
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    env:
+      COMPOSE_FILE: docker-compose.production.yml
+      COMPOSE_PROJECT_NAME: siscap-ci
+      POSTGRES_USER: siscap_user
+      SISCAP_BASE_URL: https://127.0.0.1
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - name: Crear instalación desechable y validar por HTTPS
-        env:
-          COMPOSE_FILE: docker-compose.production.yml
-          COMPOSE_PROJECT_NAME: siscap-ci
-          POSTGRES_USER: siscap_user
-          SISCAP_BASE_URL: https://127.0.0.1
+      - name: Preparar credenciales y certificado de ensayo
         run: |
           set -euo pipefail
           python -m pip install httpx==0.27.2
-          export POSTGRES_PASSWORD="$(openssl rand -hex 32)" SECRET_KEY="$(openssl rand -hex 32)"
-          export SISCAP_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          for nombre in POSTGRES_PASSWORD SECRET_KEY SISCAP_ADMIN_PASSWORD; do
+            secreto="$(openssl rand -hex 24)"
+            echo "::add-mask::$secreto"
+            echo "$nombre=$secreto" >> "$GITHUB_ENV"
+          done
           export CURL_CA_BUNDLE="$PWD/nginx/ssl/fullchain.pem"
+          echo "CURL_CA_BUNDLE=$CURL_CA_BUNDLE" >> "$GITHUB_ENV"
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' \
             -addext 'subjectAltName=IP:127.0.0.1' -keyout nginx/ssl/privkey.pem -out "$CURL_CA_BUNDLE"
+
+      - name: Construir imágenes de producción
+        run: |
           docker compose config --quiet
           docker compose build backend frontend
+
+      - name: Migrar y comprobar PostgreSQL
+        run: |
           docker compose up -d --wait db
           docker compose run --rm --no-deps backend alembic upgrade head
           docker compose run --rm --no-deps backend alembic check
+
+      - name: Iniciar la aplicación y la segunda instancia
+        run: |
           docker compose up -d --no-build
           docker compose run --rm -d --no-deps -p 127.0.0.1:18049:8000 backend
           curl -fsS --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 http://127.0.0.1:18049/health
-          ./scripts/healthcheck.sh
-          python backend/tests/compose_smoke.py
+
+      - name: Verificar la base y el proxy HTTPS
+        run: ./scripts/healthcheck.sh
+
+      - name: Validar interfaz, SSE e importación concurrente
+        run: python backend/tests/compose_smoke.py
+
+      - name: Respaldar base y archivos y verificar integridad
+        run: |
           ./scripts/backup.sh ./backups
           sha256sum -c backups/checksums_*.sha256
