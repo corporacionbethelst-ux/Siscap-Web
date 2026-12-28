@@ -175,3 +175,32 @@ def test_alta_sin_acceso_no_duplica_ni_reasigna_identidad(db, importar, client, 
     assert db.query(Personal).filter_by(cedula="982").count() == 0
     tabla = Personal.__table__
     assert db.scalars(select(tabla.c.nombres).where(tabla.c.cedula == "982")).all() == ["Reservada"]
+
+
+def test_pendiente_privado_reintento_y_consumo_unico(client, db, auth_admin, tmp_path, monkeypatch, claves):
+    from app.models.models import ImportacionPendiente, Usuario
+
+    monkeypatch.setattr(get_settings(), "UPLOAD_DIR", str(tmp_path))
+    db.add(Usuario(usuario="otro", password=claves["ADMIN"], nombre_completo="Otro", rol="ADMIN"))
+    db.commit()
+    token = client.post("/api/auth/login", data={"username": "otro", "password": "admin123"}).json()["access_token"]
+    otro = {"Authorization": f"Bearer {token}"}
+    archivo = ("../externo.csv", b"cedula;nombres\n801;Alta\n802;\n803;Posterior\n")
+    r = client.post("/api/importacion/upload", headers=auth_admin, files={"archivo": archivo})
+    assert r.status_code == 200, r.text
+    identificador = r.json()["archivo_id"]
+    assert db.get(ImportacionPendiente, identificador).nombre == "externo.csv"
+    assert (tmp_path / "pending" / f"{identificador}.csv").is_file()
+    preview = f"/api/importacion/preview/{identificador}"
+    procesar = f"/api/importacion/procesar/{identificador}"
+    params = {"tipo": "PERSONAL"}
+    assert client.get(preview, headers=otro, params=params).status_code == 404
+    assert client.post(procesar, headers=otro, params=params).status_code == 404
+    assert client.post(procesar, headers=auth_admin, params={"tipo": "VEHICULOS"}).status_code == 400
+    assert client.get(preview, headers=auth_admin, params=params).json()["total_filas"] == 3
+    r = client.post(procesar, headers=auth_admin, params=params)
+    assert r.status_code == 200 and r.json()["estado"] == "PARCIAL", r.text
+    assert client.post(procesar, headers=auth_admin, params=params).status_code == 404
+    assert db.query(ImportacionPendiente).count() == 0
+    assert db.query(ImportacionLog).count() == 1
+    assert (tmp_path / "processed" / f"{identificador}.csv").is_file()

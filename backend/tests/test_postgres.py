@@ -188,3 +188,26 @@ def test_resumen_cuatro_areas_con_cien_mil_movimientos(client, db, auth_admin):
         )
     print("Duraciones del resumen (ms)", [round(t * 1000) for t in tiempos])
     assert max(tiempos) < 2
+
+
+def test_pendientes_protegen_reversion():
+    with postgres_temporal() as engine:
+        alembic(engine, "upgrade", "0003_central")
+        with engine.begin() as conn:
+            conn.exec_driver_sql("""
+                INSERT INTO usuarios (usuario, password, nombre_completo, rol, departamento_id)
+                SELECT 'admin', 'inactivo', 'Prueba', 'ADMIN', id FROM departamentos WHERE codigo='DPP'
+            """)
+        alembic(engine, "upgrade", "head")
+        with engine.begin() as conn:
+            conn.exec_driver_sql("""
+                INSERT INTO importaciones_pendientes (id, usuario_id, departamento_id, nombre, tamano_kb)
+                SELECT 'prueba', id, departamento_id, 'a.csv', 1 FROM usuarios
+            """)
+        with pytest.raises(CalledProcessError):
+            alembic(engine, "downgrade", "0003_central")
+        with engine.begin() as conn:
+            assert conn.exec_driver_sql("SELECT nombre FROM importaciones_pendientes").scalar_one() == "a.csv"
+            conn.exec_driver_sql("DELETE FROM importaciones_pendientes")
+        alembic(engine, "downgrade", "0003_central")
+        assert "importaciones_pendientes" not in inspect(engine).get_table_names()

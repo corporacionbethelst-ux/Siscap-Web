@@ -12,7 +12,7 @@ Antes del primer arranque de la API, ejecutar
     alembic check
 
 La revisión 0001_siscap_v6 reproduce las 18 tablas del modelo v6, sus claves
-e índices. Los datos iniciales siguen a cargo del arranque de la aplicación.
+e índices. En producción, inicializar carga los datos tras la migración.
 PostgreSQL requiere que la versión de Alembic coincida con el código al
 arrancar. La API no ejecuta cambios de esquema al iniciarse. SQLite permanece
 disponible para las pruebas en memoria.
@@ -87,6 +87,32 @@ la gestión departamental de la Fase 2. Conciliar primero esas asignaciones.
 Ensayar alembic downgrade 0002_departamentos en copia aislada. Elimina los
 disparadores, la función y los dos índices nuevos. Devuelve CENTRAL activo
 a próximamente y conserva los registros de auditoría.
+
+Actualización desde 0003_central
+--------------------------------
+Antes de parar los procesos anteriores, finalizar las cargas pendientes.
+Sus referencias solo existían en memoria. Conservar originales y comprobar
+el historial antes de repetir una carga. Una vez suspendidas las escrituras,
+respaldar juntos PostgreSQL y uploads_prod y ensayar sobre una copia.
+
+    alembic current
+    alembic upgrade head
+    alembic check
+
+0004_pendientes crea importaciones_pendientes sin modificar sesiones,
+movimientos, permisos ni historiales. Verificar la lectura y escritura del
+volumen por el usuario siscap y el acceso al mismo volumen desde cada proceso.
+Un archivo antiguo sin referencia debe conciliarse manualmente.
+
+Antes de volver a 0003_central, finalizar o conciliar las cargas, comprobar
+el respaldo conjunto y suspender escrituras. El downgrade se interrumpe si
+hay filas en importaciones_pendientes. Comprobar en la copia con
+
+    SELECT count(*) FROM importaciones_pendientes;
+
+Si el recuento es cero, ensayar alembic downgrade 0003_central y restaurar
+la versión correspondiente de API e interfaz. Se elimina la tabla vacía
+de pendientes y se conservan los archivos y el historial.
 
 Reversión
 ---------

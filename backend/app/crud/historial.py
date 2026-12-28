@@ -1,4 +1,4 @@
-
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.models import (
@@ -7,6 +7,8 @@ from app.models.models import (
     MovimientoVisitante,
     Personal,
     PuntoControl,
+    Sesion,
+    Zona,
 )
 
 
@@ -28,7 +30,13 @@ def buscar_historial(db: Session, filtros) -> list[dict]:
     fecha_hasta = filtros.fecha_hasta
     tipo = filtros.tipo
     movimiento = filtros.movimiento
-    zona = filtros.zona
+    # Vincular por ID evita mezclar puntos homónimos de ámbitos diferentes.
+    sesiones_zona = (
+        select(Sesion.id)
+        .join(PuntoControl, PuntoControl.id == Sesion.punto_control_id)
+        .join(Zona, Zona.id == PuntoControl.zona_id)
+        .where(Zona.nombre == filtros.zona)
+    )
     punto_control = filtros.punto_control
     gerencia = filtros.gerencia
     empresa = filtros.empresa
@@ -46,12 +54,8 @@ def buscar_historial(db: Session, filtros) -> list[dict]:
         )
         if movimiento != "TODOS":
             query = query.filter(MovimientoPersonal.tipo_movimiento == movimiento)
-        if zona:
-            puntos_de_zona = [p.nombre for p in db.query(PuntoControl).filter(
-                PuntoControl.zona.has(nombre=zona)
-            ).all()]
-            if puntos_de_zona:
-                query = query.filter(MovimientoPersonal.punto_control.in_(puntos_de_zona))
+        if filtros.zona:
+            query = query.filter(MovimientoPersonal.sesion_id.in_(sesiones_zona))
         if punto_control:
             query = query.filter(MovimientoPersonal.punto_control == punto_control)
         if empresa and empresa != "TODAS":
@@ -95,12 +99,8 @@ def buscar_historial(db: Session, filtros) -> list[dict]:
         )
         if movimiento != "TODOS":
             query = query.filter(MovimientoMaterial.tipo_movimiento == movimiento)
-        if zona:
-            puntos_de_zona = [p.nombre for p in db.query(PuntoControl).filter(
-                PuntoControl.zona.has(nombre=zona)
-            ).all()]
-            if puntos_de_zona:
-                query = query.filter(MovimientoMaterial.punto_control.in_(puntos_de_zona))
+        if filtros.zona:
+            query = query.filter(MovimientoMaterial.sesion_id.in_(sesiones_zona))
         if punto_control:
             query = query.filter(MovimientoMaterial.punto_control == punto_control)
         if grupo and grupo != "TODOS":
@@ -141,12 +141,8 @@ def buscar_historial(db: Session, filtros) -> list[dict]:
         )
         if movimiento != "TODOS":
             query = query.filter(MovimientoVisitante.tipo_movimiento == movimiento)
-        if zona:
-            puntos_de_zona = [p.nombre for p in db.query(PuntoControl).filter(
-                PuntoControl.zona.has(nombre=zona)
-            ).all()]
-            if puntos_de_zona:
-                query = query.filter(MovimientoVisitante.punto_control.in_(puntos_de_zona))
+        if filtros.zona:
+            query = query.filter(MovimientoVisitante.sesion_id.in_(sesiones_zona))
         if punto_control:
             query = query.filter(MovimientoVisitante.punto_control == punto_control)
         if empresa and empresa != "TODAS":

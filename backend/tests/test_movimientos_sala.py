@@ -103,3 +103,63 @@ def test_sala_consolida_dos_puntos_y_filtra_auditoria(client, auth_operador, aut
     eventos = consultar("eventos", sesion_id=principal)
     assert any(e["accion"] == "CIERRE_SESION" and e["usuario"] == "operador_test" for e in eventos)
     assert consultar("eventos", sesion_id=perimetral) == []
+
+
+def test_tablero_e_historial_por_zona(client, auth_operador, abrir, registrar):
+    sid = abrir()
+    for ruta in DATOS:
+        fecha = registrar(ruta, sid)["fecha"]
+    registrar(PERSONAL, abrir("PERIMETRAL"), "SALIDA")
+    r = client.get(f"/api/dashboard/estadisticas/{sid}", headers=auth_operador)
+    assert r.status_code == 200, r.text
+    for tipo in ("personal", "materiales", "visitantes"):
+        assert r.json()[f"entradas_{tipo}"] == 1
+        assert r.json()[f"salidas_{tipo}"] == 0
+    assert r.json()["personal_dentro"] == 1
+
+    filtros = dict(fecha_desde=fecha, fecha_hasta=fecha, zona="Macagua",
+                   movimiento="ENTRADA", punto_control="PRINCIPAL", grupo_trabajo="A")
+
+    def buscar(**cambios):
+        r = client.post("/api/historial/buscar", headers=auth_operador, json={**filtros, **cambios})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    assert {fila["tipo"] for fila in buscar()} == {"PERSONAL", "MATERIAL", "VISITANTE"}
+    assert buscar(zona="INEXISTENTE") == []
+    assert buscar(busqueda="No figura") == []
+    assert buscar(busqueda="equipo")[0]["tipo"] == "MATERIAL"
+    assert buscar(tipo="PERSONAL", gerencia="SEGURIDAD") == []
+    assert buscar(tipo="PERSONAL", empresa="CVG", gerencia="MANTENIMIENTO")[0]["nombre"] == "LUIS TRABAJADOR"
+    csv = client.post("/api/historial/exportar-csv", headers=auth_operador, json=filtros)
+    assert csv.status_code == 200
+    assert len(csv.text.splitlines()) == 4
+    assert "SALIDA" not in csv.text
+
+
+def test_gestion_zonas_y_ocupacion(client, auth_admin, auth_operador, abrir):
+    zonas = "/api/zonas/"
+    puntos = zonas + "puntos-control"
+    datos = {"nombre": " norte "}
+    assert client.post(zonas, headers=auth_operador, json=datos).status_code == 403
+    z = client.post(zonas, headers=auth_admin, json=datos)
+    assert z.status_code == 201 and z.json()["nombre"] == "NORTE"
+    assert client.post(zonas, headers=auth_admin, json=datos).status_code == 400
+    zid = z.json()["id"]
+    punto = {"nombre": "muelle", "zona_id": zid}
+    assert client.post(puntos, headers=auth_admin, json={**punto, "zona_id": -1}).status_code == 400
+    p = client.post(puntos, headers=auth_admin, json=punto)
+    assert p.status_code == 201 and p.json()["zona_nombre"] == "NORTE"
+    assert client.post(puntos, headers=auth_admin, json=punto).status_code == 400
+    ruta = f"{puntos}/{p.json()['id']}"
+    assert client.put(ruta, headers=auth_admin, json={"nombre": "principal"}).status_code == 400
+    assert client.put(ruta, headers=auth_admin, json={"nombre": "dique"}).json()["nombre"] == "DIQUE"
+    nueva = client.put(f"{zonas}{zid}", headers=auth_admin, json={"nombre": "sur"})
+    assert nueva.json()["total_puntos"] == 1
+    disponibles = client.get(zonas + "disponibles", headers=auth_operador).json()
+    assert "SUR" in {z["nombre"] for z in disponibles}
+    lista = client.get(puntos, params={"zona_id": zid}, headers=auth_operador).json()
+    assert [(p["nombre"], p["zona_nombre"]) for p in lista] == [("DIQUE", "SUR")]
+    sid = abrir()
+    estado = client.get(puntos + "/estado", headers=auth_operador).json()
+    assert [(p["nombre"], p["sesion_id"]) for p in estado if p["en_uso"]] == [("PRINCIPAL", sid)]

@@ -7,7 +7,7 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def seed_departamentos(db: Session):
-    """Configuración inicial para create_all. No sobrescribir permisos configurados."""
+    """Completar solo departamentos institucionales faltantes. No sobrescribir permisos configurados."""
     iniciales = (
         ("DPP", "Departamento de Protección y Prevención", "operativo", "activo", 1, "#2563EB"),
         ("SS", "Departamento de Sala Situacional", "observacion", "activo", 2, "#059669"),
@@ -26,7 +26,7 @@ def seed_departamentos(db: Session):
         db.flush()
 
 
-def seed_database(db: Session):
+def seed_database(db: Session, *, production: bool, admin_password: str | None = None):
     """Carga datos iniciales si la BD está vacía."""
     try:
         seed_departamentos(db)
@@ -58,23 +58,33 @@ def seed_database(db: Session):
 
         # 2. Usuarios por defecto
         usuarios = db.query(Usuario).execution_options(identificar_usuario=True)
-        if usuarios.filter(Usuario.usuario == "admin").count() == 0:
-            db.add(Usuario(
-                usuario="admin", password=pwd_context.hash("admin123"),
-                nombre_completo="Administrador del Sistema", rol="ADMIN",
-            ))
-        if usuarios.filter(Usuario.usuario == "operador").count() == 0:
-            db.add(Usuario(
-                usuario="operador", password=pwd_context.hash("operador123"),
-                nombre_completo="Operador del Sistema", rol="OPERADOR",
-            ))
-        # Usuario demo del módulo Sala Situacional (SOLO LECTURA global de DPP)
-        if usuarios.filter(Usuario.usuario == "sala").count() == 0:
-            db.add(Usuario(
-                usuario="sala", password=pwd_context.hash("sala123"),
-                nombre_completo="Observador Sala Situacional", rol="OBSERVADOR_SALA",
-                departamento_id=id_departamento("SS"),
-            ))
+        if production:
+            # Solo aprovisionar una instalación nueva, nunca cambiar una cuenta existente.
+            if usuarios.first() is None:
+                if not admin_password or len(admin_password.strip()) < 12 or len(admin_password.encode()) > 72:
+                    raise RuntimeError("Defina SISCAP_ADMIN_PASSWORD de al menos 12 caracteres y hasta 72 bytes")
+                db.add(Usuario(
+                    usuario="admin", password=pwd_context.hash(admin_password),
+                    nombre_completo="Administrador del Sistema", rol="ADMIN",
+                ))
+        else:
+            if usuarios.filter(Usuario.usuario == "admin").count() == 0:
+                db.add(Usuario(
+                    usuario="admin", password=pwd_context.hash("admin123"),
+                    nombre_completo="Administrador del Sistema", rol="ADMIN",
+                ))
+            if usuarios.filter(Usuario.usuario == "operador").count() == 0:
+                db.add(Usuario(
+                    usuario="operador", password=pwd_context.hash("operador123"),
+                    nombre_completo="Operador del Sistema", rol="OPERADOR",
+                ))
+            # Usuario demo del módulo Sala Situacional (SOLO LECTURA global de DPP)
+            if usuarios.filter(Usuario.usuario == "sala").count() == 0:
+                db.add(Usuario(
+                    usuario="sala", password=pwd_context.hash("sala123"),
+                    nombre_completo="Observador Sala Situacional", rol="OBSERVADOR_SALA",
+                    departamento_id=id_departamento("SS"),
+                ))
 
         # NUEVO: Zonas geográficas
         if db.query(Zona).count() == 0:
@@ -89,7 +99,6 @@ def seed_database(db: Session):
             db.add_all(zonas)
 
         db.commit()
-        print("✅ Datos iniciales (seed) cargados correctamente")
-    except Exception as e:
+    except Exception:
         db.rollback()
-        print(f"⚠️ Error al cargar datos iniciales: {e}")
+        raise

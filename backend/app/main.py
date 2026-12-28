@@ -1,7 +1,9 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from app.api import (
     admin,
@@ -21,6 +23,7 @@ from app.api import (
 )
 from app.core.config import get_settings
 from app.db.init_db import init_db
+from app.db.session import get_db
 
 settings = get_settings()
 
@@ -75,5 +78,6 @@ def root():
     }
 
 @app.get("/health")
-def health_check():
+def health_check(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
     return {"status": "healthy"}

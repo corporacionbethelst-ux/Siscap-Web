@@ -2,7 +2,6 @@ name: CI SISCAP Web
 
 on:
   pull_request:
-    branches: [main]
   push:
     branches: [main]
 
@@ -38,13 +37,17 @@ jobs:
       - name: Ruff (lint)
         run: ruff check app tests migrations/versions
 
-      - name: Mypy (type-check, modo tolerante)
-        run: mypy app --ignore-missing-imports --follow-imports=skip || echo "::warning::mypy reporta errores — no bloquea el build aún"
+      - name: Mypy
+        run: mypy app --ignore-missing-imports --follow-imports=skip
 
       - name: Pytest (PostgreSQL 15, migraciones, DPP y Sala)
         env:
           TEST_POSTGRES_URL: postgresql://postgres:siscap-ci-${{ github.run_id }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
-        run: python -m pytest tests -q
+        run: |
+          python -m pytest tests -q --cov=app.api --cov=app.crud --cov=app.core --cov-report=term-missing
+          for area in api crud core; do
+            python -m coverage report --include="app/$area/*" --fail-under=70 --precision=2
+          done
 
   frontend:
     name: Frontend (tsc strict + Vitest + build)
@@ -72,3 +75,39 @@ jobs:
 
       - name: Build de producción
         run: npm run build
+
+  produccion:
+    name: Ensayo de Compose (HTTPS, SSE e importación entre instancias)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Crear instalación desechable y validar por HTTPS
+        env:
+          COMPOSE_FILE: docker-compose.production.yml
+          COMPOSE_PROJECT_NAME: siscap-ci
+          POSTGRES_USER: siscap_user
+          SISCAP_BASE_URL: https://127.0.0.1
+        run: |
+          set -euo pipefail
+          python -m pip install httpx==0.27.2
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)" SECRET_KEY="$(openssl rand -hex 32)"
+          export SISCAP_ADMIN_PASSWORD="$(openssl rand -hex 24)"
+          export CURL_CA_BUNDLE="$PWD/nginx/ssl/fullchain.pem"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=127.0.0.1' \
+            -addext 'subjectAltName=IP:127.0.0.1' -keyout nginx/ssl/privkey.pem -out "$CURL_CA_BUNDLE"
+          docker compose config --quiet
+          docker compose build backend frontend
+          docker compose up -d --wait db
+          docker compose run --rm --no-deps backend alembic upgrade head
+          docker compose run --rm --no-deps backend alembic check
+          docker compose up -d --no-build
+          docker compose run --rm -d --no-deps -p 127.0.0.1:18049:8000 backend
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 2 http://127.0.0.1:18049/health
+          ./scripts/healthcheck.sh
+          python backend/tests/compose_smoke.py
+          ./scripts/backup.sh ./backups
+          sha256sum -c backups/checksums_*.sha256

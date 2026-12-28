@@ -183,3 +183,27 @@ it('da por terminada una conexión sin pulsos para que el panel se reconecte', a
     vi.useRealTimers();
   }
 });
+
+it('guarda el permiso para la identidad y el departamento elegidos con motivo', async () => {
+  useAuthStore.setState({ user: cuenta('ADMIN') });
+  vi.spyOn(api, 'get').mockImplementation(async (ruta) => ({
+    data: ruta.includes('/permisos/')
+      ? [{ id: 87, identificador: '4567', acceso: 'lectura' }]
+      : { usuarios: [], salas: [], puntos: [] },
+  }));
+  const guardar = vi.spyOn(api, 'put').mockResolvedValue({ data: {} });
+  montar(<Gestion areas={[area]} />);
+  fireEvent.click(await screen.findByText('Permisos'));
+  fireEvent.click(await screen.findByText('Modificar'));
+  fireEvent.change(screen.getByLabelText('Acceso'), { target: { value: 'edicion' } });
+  const confirmar = screen.getByText('Guardar cambios');
+  expect(confirmar.hasAttribute('disabled')).toBe(true);
+  fireEvent.change(screen.getByLabelText('Motivo del cambio'), { target: { value: ' Actualizar datos ' } });
+  fireEvent.click(confirmar);
+  await waitFor(() =>
+    expect(guardar).toHaveBeenCalledExactlyOnceWith('/api/departamentos/21/permisos/personal/87', {
+      acceso: 'edicion',
+      razon: 'Actualizar datos',
+    }),
+  );
+});

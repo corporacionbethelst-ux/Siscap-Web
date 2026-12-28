@@ -449,3 +449,15 @@ class ImportacionLog(RegistroDPP, Base):
 
     # Tiempo de procesamiento
     tiempo_procesamiento_seg = Column(Integer, default=0)
+
+
+class ImportacionPendiente(Base):
+    """La carga y la confirmación pueden llegar a procesos distintos."""
+    __tablename__ = "importaciones_pendientes"
+
+    id = Column(String(36), primary_key=True)
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=False)
+    usuario_id = Column(Integer, ForeignKey("usuarios.id"), nullable=False)
+    nombre = Column(String(255), nullable=False)
+    tamano_kb = Column(Integer, nullable=False)
+    creado = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
