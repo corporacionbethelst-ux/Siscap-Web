@@ -54,7 +54,7 @@ if __name__ == "__main__":
     # Mantener los destinos fijos en loopback. Nunca usar una instalación de usuarios.
     tls = ssl.create_default_context(cafile=os.environ["CURL_CA_BUNDLE"])
     with (
-        httpx.Client(base_url="https://127.0.0.1", verify=tls, trust_env=False, timeout=10) as proxy,
+        httpx.Client(base_url="https://127.0.0.1:18443", verify=tls, trust_env=False, timeout=10) as proxy,
         httpx.Client(base_url="http://127.0.0.1:18049", trust_env=False, timeout=10) as segunda,
     ):
         comprobar(proxy, segunda)
