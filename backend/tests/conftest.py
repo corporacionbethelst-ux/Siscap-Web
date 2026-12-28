@@ -1,14 +1,4 @@
-"""
-Configuración de fixtures para la suite de pruebas SISCAP (pytest).
-
-Estrategia:
-    - Base de datos SQLite en memoria (StaticPool) inyectada vía override de
-      get_db — no se requiere PostgreSQL para correr los tests.
-    - Esquema creado con Base.metadata.create_all (incluye el índice único
-      parcial uq_sesion_activa_por_punto, ignorado por SQLite sin error).
-    - Seed mínimo determinístico: turnos, personal (supervisor/centralista),
-      zona/punto y un usuario por rol (ADMIN, OPERADOR, OBSERVADOR_SALA).
-"""
+"""Pruebas API con SQLite en memoria o PostgreSQL efímero migrado con Alembic."""
 import os
 import sys
 
@@ -21,14 +11,6 @@ os.environ.setdefault("ENVIRONMENT", "test")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
-
-# Compatibilidad SQLite (ver app/crud/sesion.py): SQLite ignora la cláusula
-# WHERE del índice único parcial uq_sesion_activa_por_punto y lo crea como
-# UNIQUE TOTAL sobre punto_control, lo que rompería el bloqueo exclusivo por
-# estado en pruebas. Este flag hace que crud.sesion dropee ese índice en los
-# tests; la unicidad parcial real se valida en PostgreSQL (producción/CI).
-os.environ.setdefault("SISCAP_TEST_DROP_UQ", "1")
-
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -44,44 +26,31 @@ from app.models.models import (
     Usuario,
     Zona,
 )
+from tests.postgres import alembic, postgres_temporal
+
 
 # ============================================================
-# Base de datos de prueba (SQLite en memoria compartida)
-# ============================================================
-engine_test = create_engine(
-    "sqlite://",
-    connect_args={"check_same_thread": False},
-    poolclass=StaticPool,
-)
-TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine_test)
+@pytest.fixture(scope="session")
+def motor():
+    if os.environ.get("TEST_POSTGRES_URL"):
+        os.environ.pop("SISCAP_TEST_DROP_UQ", None)
+        with postgres_temporal() as engine:
+            alembic(engine, "upgrade", "head")
+            yield engine
+        return
 
-
-@pytest.fixture(scope="session", autouse=True)
-def _setup_schema():
-    """Crea el esquema una sola vez por sesión de tests."""
-    Base.metadata.create_all(bind=engine_test)
-    yield
-    Base.metadata.drop_all(bind=engine_test)
+    # SQLite convierte el índice parcial de PostgreSQL en unicidad total.
+    os.environ["SISCAP_TEST_DROP_UQ"] = "1"
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    yield engine
+    engine.dispose()
 
 
 @pytest.fixture()
-def db():
-    """Sesión SQLAlchemy aislada por test.
-
-    IMPORTANTE (arreglo de contaminación entre tests): el endpoint de apertura
-    ejecuta db.commit() dentro del request; al compartir la MISMA sesión ORM
-    entre el fixture y la app, ese commit persistía datos del test anterior en
-    la conexión StaticPool (p. ej. una sesión ACTIVA que hacía fallar la
-    apertura del test siguiente con 400 espurio). Por eso, además del rollback
-    final, se limpian las tablas de dominio AL INICIO de cada test (ver el
-    fixture `seed`), garantizando aislamiento real sin importar los commits.
-    """
-    session = TestingSessionLocal()
-    try:
+def db(motor):
+    with sessionmaker(autoflush=False, bind=motor)() as session:
         yield session
-    finally:
-        session.rollback()
-        session.close()
 
 
 @pytest.fixture()
@@ -128,24 +97,15 @@ def client_lifespan():
 # Seed determinístico (se repite por test con limpieza total)
 # ============================================================
 @pytest.fixture(autouse=True)
-def seed(_setup_schema, db):
+def seed(db, claves):
     """Limpieza total + datos mínimos necesarios para todos los escenarios.
 
     Se borran TODAS las tablas del dominio (no solo las maestras) porque el
     endpoint de apertura hace commit dentro del request y podría dejar filas
     persistidas que contaminarían el test siguiente (bloqueo exclusivo falso).
     """
-    from app.models.models import (
-        Evento,
-        MovimientoMaterial,
-        MovimientoPersonal,
-        MovimientoVisitante,
-        Sesion,
-    )
-    db.expunge_all()
-    for modelo in (MovimientoVisitante, MovimientoMaterial, MovimientoPersonal,
-                   Evento, Sesion, Personal, PuntoControl, Zona, Turno, Usuario):
-        db.query(modelo).delete()
+    for tabla in reversed(Base.metadata.sorted_tables):
+        db.execute(tabla.delete())
     db.commit()
 
     # Turnos (mismos códigos del seed real)
@@ -181,11 +141,11 @@ def seed(_setup_schema, db):
 
     # Un usuario por rol
     db.add_all([
-        Usuario(usuario="admin_test", password=get_password_hash("admin123"),
+        Usuario(usuario="admin_test", password=claves["ADMIN"],
                 nombre_completo="Administrador Test", rol="ADMIN", estatus="ACTIVO"),
-        Usuario(usuario="operador_test", password=get_password_hash("oper123"),
+        Usuario(usuario="operador_test", password=claves["OPERADOR"],
                 nombre_completo="Operador Test", rol="OPERADOR", estatus="ACTIVO"),
-        Usuario(usuario="sala_test", password=get_password_hash("sala123"),
+        Usuario(usuario="sala_test", password=claves["OBSERVADOR_SALA"],
                 nombre_completo="Observador Sala", rol="OBSERVADOR_SALA", estatus="ACTIVO"),
     ])
     db.commit()
@@ -200,6 +160,12 @@ CREDS = {
     "OPERADOR": ("operador_test", "oper123"),
     "OBSERVADOR_SALA": ("sala_test", "sala123"),
 }
+
+
+@pytest.fixture(scope="session")
+def claves():
+    """Reutiliza los hashes de las credenciales fijas sin omitir la verificación de login."""
+    return {rol: get_password_hash(password) for rol, (_, password) in CREDS.items()}
 
 
 def token_for(client: TestClient, rol: str) -> dict:

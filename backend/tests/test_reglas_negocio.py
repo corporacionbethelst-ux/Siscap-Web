@@ -107,10 +107,13 @@ class TestCierreSesion:
     def test_cerrar_sesion_ajena_por_operador_403(
         self, client, auth_operador, auth_admin, apertura_payload
     ):
+        sid = _abrir(client, auth_admin, apertura_payload).json()["id"]
+        r = client.post(f"/api/sesion/cerrar/{sid}", json={}, headers=auth_operador)
+        assert r.status_code == 403
+        assert client.post(f"/api/sesion/cerrar/{sid}", json={}, headers=auth_admin).status_code == 200
+
+    def test_cerrar_dos_veces_rechazado(self, client, auth_operador, apertura_payload):
         sid = _abrir(client, auth_operador, apertura_payload).json()["id"]
-        # ADMIN puede cerrar sesiones ajenas (control total) — verificado abajo;
-        # aquí probamos que OPERADOR distinto del dueño no puede:
-        # creamos segundo operador via admin? Simplificación: cerrar dos veces -> 400
         r2 = client.post(f"/api/sesion/cerrar/{sid}", json={}, headers=auth_operador)
         assert r2.status_code == 200
         r3 = client.post(f"/api/sesion/cerrar/{sid}", json={}, headers=auth_operador)

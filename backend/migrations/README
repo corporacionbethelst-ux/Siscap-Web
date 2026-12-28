@@ -1,1 +1,57 @@
-Generic single-database configuration.
+Migraciones de SISCAP Web · PostgreSQL 15
+
+Ejecutar desde backend/ con las dependencias instaladas y DATABASE_URL y
+SECRET_KEY configuradas mediante el entorno o el .env local. Comprobar el
+destino antes de ejecutar Alembic. Usar una base aislada para los ensayos.
+
+Base nueva
+----------
+Antes del primer arranque de la API, ejecutar
+
+    alembic upgrade head
+    alembic check
+
+La revisión 0001_siscap_v6 reproduce las 18 tablas del modelo v6, sus claves
+e índices. Los datos iniciales siguen a cargo del arranque de la aplicación.
+El arranque actual conserva create_all y no ejecuta migraciones automáticamente.
+
+Base v6 existente sin versión
+-----------------------------
+1. Hacer una copia de seguridad y restaurarla en una base aislada. Desactivar
+   la escritura de la aplicación durante la adopción definitiva.
+2. Revisar alembic current. Si ya existe una revisión registrada, seguir su
+   historial. No volver a marcar la base.
+3. Comparar la estructura restaurada con otra base vacía creada mediante
+   alembic upgrade 0001_siscap_v6. Usar pg_dump --schema-only --no-owner
+   --no-privileges --exclude-table=alembic_version en ambas y revisar tablas,
+   tipos, claves, secuencias e índices, incluido el predicado estado = 'ACTIVA'
+   de uq_sesion_activa_por_punto. Investigar cualquier diferencia antes de
+   continuar. Alembic stamp solo registra la versión y no valida el esquema.
+4. Solo para una copia v6 equivalente, ejecutar
+
+       alembic stamp 0001_siscap_v6
+       alembic upgrade head
+       alembic check
+
+5. Comparar recuentos, sesiones abiertas, movimientos por sesión y eventos
+   con la copia de origen. Repetir en destino únicamente tras validar el ensayo
+   y contar con respaldo recuperable. No ejecutar upgrade desde cero sobre
+   tablas existentes ni usar stamp head para omitir cambios pendientes.
+
+Reversión
+---------
+El downgrade de la primera revisión elimina todas las tablas de negocio.
+Reservar alembic downgrade base para bases desechables. Ante una adopción
+fallida, volver al respaldo verificado. Si únicamente se ejecutó stamp,
+alembic stamp base retira la marca sin borrar tablas del negocio.
+
+Política de cambios
+-------------------
+Todo cambio de esquema exige revisión Alembic versionada y prueba de migración.
+Partir de una base desechable actualizada al head anterior, modificar el modelo,
+generar con alembic revision --autogenerate -m "descripción" y revisar a mano
+upgrade, downgrade y transformación de datos. No editar revisiones publicadas.
+Probar instalación limpia, avance desde la versión anterior con datos,
+reversión en copia aislada y alembic check. Incluir las instrucciones de
+despliegue y recuperación en el mismo PR. No habilitar SISCAP_TEST_DROP_UQ
+fuera de las pruebas SQLite.
