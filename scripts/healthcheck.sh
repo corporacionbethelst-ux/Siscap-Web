@@ -7,7 +7,7 @@
 set -uo pipefail
 
 BASE_URL="${SISCAP_BASE_URL:-https://localhost}"
-API_URL="${SISCAP_API_URL:-http://localhost:8000}"
+API_URL="${SISCAP_API_URL:-$BASE_URL}"
 FAIL=0
 
 echo "[health] Base de datos..."
@@ -18,20 +18,17 @@ else
 fi
 
 echo "[health] Backend /health..."
-CODE=$(curl -sk -o /tmp/hc.json -w '%{http_code}' --max-time 10 "$API_URL/health" || echo 000)
-if [ "$CODE" = "200" ]; then
-  echo "  ✅ backend: OK ($(cat /tmp/hc.json))"
+if curl -fsS --max-time 10 "$API_URL/health" | grep -q '"healthy"'; then
+  echo "  ✅ backend: OK"
 else
-  echo "  ❌ backend: HTTP $CODE"; FAIL=1
+  echo "  ❌ backend: SIN RESPUESTA"; FAIL=1
 fi
 
 echo "[health] Frontend..."
-FCODE=$(curl -sk -o /dev/null -w '%{http_code}' --max-time 10 "$BASE_URL/" || echo 000)
-if [ "$FCODE" = "200" ]; then
+if curl -fsS --max-time 10 "$BASE_URL/" | grep -qi '<title>SISCAP'; then
   echo "  ✅ frontend: OK"
 else
-  echo "  ❌ frontend: HTTP $FCODE"; FAIL=1
+  echo "  ❌ frontend: NO DISPONIBLE"; FAIL=1
 fi
 
-[ $FAIL -eq 0 ] && echo "[health] ESTADO: SALUDABLE" || echo "[health] ESTADO: DEGRADADO"
-exit $FAIL
+exit "$FAIL"

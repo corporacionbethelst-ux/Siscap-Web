@@ -5,6 +5,7 @@
 # Lee credenciales del contenedor siscap_db (compose producción).
 # ============================================================
 set -euo pipefail
+umask 077
 
 DEST="${1:-./backups}"
 CONTAINER_DB="${DB_CONTAINER:-siscap_db_prod}"
@@ -16,12 +17,11 @@ mkdir -p "$DEST"
 
 echo "[backup] Dumping base de datos desde $CONTAINER_DB ..."
 docker exec "$CONTAINER_DB" pg_dump -U "${POSTGRES_USER:-siscap_user}" -d "${POSTGRES_DB:-siscap_db}" \
-  --format=custom --compress=gzip > "$DEST/siscap_db_$TIMESTAMP.dump"
+  --format=custom --compress=6 > "$DEST/siscap_db_$TIMESTAMP.dump"
 
 echo "[backup] Empacando archivos de uploads desde $CONTAINER_API ..."
-docker run --rm --volumes-from "$CONTAINER_API" alpine tar czf - -C /app uploads \
-  > "$DEST/siscap_uploads_$TIMESTAMP.tar.gz" 2>/dev/null || \
-  echo "[backup] AVISO: no se pudo respaldar uploads (¿existe el volumen?)"
+docker exec "$CONTAINER_API" tar czf - -C /app uploads > "$DEST/siscap_uploads_$TIMESTAMP.tar.gz"
+tar -tzf "$DEST/siscap_uploads_$TIMESTAMP.tar.gz" >/dev/null
 
 echo "[backup] Calculando checksums ..."
 sha256sum "$DEST"/siscap_*_"$TIMESTAMP".* > "$DEST/checksums_$TIMESTAMP.sha256"

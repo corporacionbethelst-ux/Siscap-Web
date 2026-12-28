@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from alembic.config import Config
@@ -5,6 +6,7 @@ from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.seed import seed_database
 from app.core.upload_config import get_upload_paths
 from app.db.session import Base, engine
@@ -13,12 +15,12 @@ from app.db.session import Base, engine
 from app.models import models  # noqa
 
 
-def init_db():
+def init_db(*, inicializar: bool = False):
     """
     Inicializa la base de datos y el sistema de archivos:
     1. Verifica la versión del esquema PostgreSQL antes de cargar datos.
     2. Crea las carpetas de uploads.
-    3. Ejecuta el script de datos iniciales (seed).
+    3. En producción solo el servicio inicializar carga datos.
     """
     print("🔄 Inicializando base de datos...")
 
@@ -36,17 +38,12 @@ def init_db():
     else:
         Base.metadata.create_all(bind=engine)
 
-    # 2. Crear carpetas de uploads (NUEVO)
-    try:
-        paths = get_upload_paths()
-        print(f"✅ Carpetas de uploads creadas en: {paths['base']}")
-    except Exception as e:
-        print(f"⚠️ Error al crear carpetas de uploads: {e}")
-
-    # 3. Cargar datos iniciales
-    try:
+    get_upload_paths()
+    production = get_settings().ENVIRONMENT == "production"
+    if inicializar or not production:
         with Session(engine) as db:
-            seed_database(db)
-        print("✅ Datos iniciales cargados correctamente.")
-    except Exception as e:
-        print(f"⚠️ Error al cargar datos iniciales: {e}")
+            seed_database(db, production=production, admin_password=os.environ.get("SISCAP_ADMIN_PASSWORD"))
+
+
+if __name__ == "__main__":
+    init_db(inicializar=True)

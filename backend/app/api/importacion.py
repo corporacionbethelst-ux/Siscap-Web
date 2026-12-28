@@ -1,6 +1,8 @@
 """
 Endpoints REST para el sistema de importación masiva.
 """
+import json
+import logging
 import shutil
 import uuid
 from pathlib import Path
@@ -22,7 +24,7 @@ from app.core.upload_config import (
     validate_file_size,
 )
 from app.db.session import get_db
-from app.models.models import ImportacionLog, Usuario
+from app.models.models import ImportacionLog, ImportacionPendiente, Usuario
 from app.schemas.importacion import (
     ImportacionLogResponse,
     PreviewFila,
@@ -35,8 +37,24 @@ from app.utils.excel_parser import detectar_tipo_por_columnas, parse_excel_file
 
 router = APIRouter(prefix="/api/importacion", tags=["Importación Masiva"])
 
-# Almacenamiento temporal de archivos subidos (en memoria, por archivo_id)
-_archivos_pendientes = {}
+logger = logging.getLogger(__name__)
+
+
+def _ruta(pendiente: ImportacionPendiente) -> Path:
+    # Ningún componente del directorio procede del nombre enviado por el cliente.
+    return get_upload_paths()["pending"] / (str(pendiente.id) + Path(str(pendiente.nombre)).suffix.lower())
+
+
+def _pendiente(db, usuario, archivo_id, *, bloquear=False):
+    consulta = db.query(ImportacionPendiente).filter_by(
+        id=archivo_id, usuario_id=usuario.id, departamento_id=usuario.departamento_id,
+    )
+    if bloquear:
+        consulta = consulta.with_for_update()
+    pendiente = consulta.first()
+    if not pendiente or not _ruta(pendiente).is_file():
+        raise HTTPException(status_code=404, detail="Archivo no encontrado o expirado")
+    return pendiente
 
 
 # ============================================================
@@ -53,7 +71,10 @@ async def upload_archivo(
     Sube un archivo Excel/CSV al servidor para su posterior procesamiento.
     """
     # Validar extensión
-    es_valido, error_msg = validate_file_extension(archivo.filename)
+    nombre = Path((archivo.filename or "").replace(chr(92), "/")).name
+    if not nombre or len(nombre) > 255 or chr(0) in nombre:
+        raise HTTPException(400, "Nombre de archivo inválido")
+    es_valido, error_msg = validate_file_extension(nombre)
     if not es_valido:
         raise HTTPException(status_code=400, detail=error_msg)
 
@@ -69,12 +90,21 @@ async def upload_archivo(
     archivo_id = str(uuid.uuid4())
 
     # Guardar en carpeta pending
-    paths = get_upload_paths()
-    nombre_seguro = f"{archivo_id}_{archivo.filename}"
-    ruta_destino = paths["pending"] / nombre_seguro
-
-    with open(ruta_destino, "wb") as f:
-        f.write(contenido)
+    pendiente = ImportacionPendiente(
+        id=archivo_id, usuario_id=current_user.id, departamento_id=current_user.departamento_id,
+        nombre=nombre, tamano_kb=tamano_bytes // 1024,
+    )
+    ruta_destino = _ruta(pendiente)
+    with ruta_destino.open("xb") as f:
+        try:
+            f.write(contenido)
+            f.flush()
+            db.add(pendiente)
+            db.commit()
+        except Exception:
+            db.rollback()
+            ruta_destino.unlink(missing_ok=True)
+            raise
 
     # Detectar tipo automáticamente si no se especificó
     tipo_detectado: str | None = tipo_sugerido
@@ -85,18 +115,9 @@ async def upload_archivo(
         except Exception:
             tipo_detectado = None
 
-    # Registrar en memoria para el preview
-    _archivos_pendientes[archivo_id] = {
-        "propietario": (current_user.id, current_user.departamento_id),
-        "ruta": str(ruta_destino),
-        "nombre_original": archivo.filename,
-        "tamano_kb": tamano_bytes // 1024,
-        "tipo_detectado": tipo_detectado
-    }
-
     return UploadResponse(
         archivo_id=archivo_id,
-        nombre_archivo=archivo.filename,
+        nombre_archivo=nombre,
         tamano_kb=tamano_bytes // 1024,
         tipo_detectado=tipo_detectado,
         mensaje="Archivo subido correctamente. Use /preview para ver el contenido."
@@ -116,16 +137,13 @@ def preview_archivo(
     """
     Muestra las primeras 10 filas del archivo para que el usuario confirme.
     """
-    if _archivos_pendientes.get(archivo_id, {}).get("propietario") != (current_user.id, current_user.departamento_id):
-        raise HTTPException(status_code=404, detail="Archivo no encontrado o expirado")
+    pendiente = _pendiente(db, current_user, archivo_id)
 
     if tipo not in TIPOS_IMPORTACION:
         raise HTTPException(status_code=400, detail=f"Tipo inválido: {tipo}")
 
-    info = _archivos_pendientes[archivo_id]
-
     try:
-        columnas, filas_preview, total_filas = parse_excel_file(info["ruta"], max_preview=10)
+        columnas, filas_preview, total_filas = parse_excel_file(str(_ruta(pendiente)), max_preview=10)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Error al leer archivo: {e!s}") from e
 
@@ -166,7 +184,7 @@ def preview_archivo(
 
     return PreviewResponse(
         archivo_id=archivo_id,
-        nombre_archivo=info["nombre_original"],
+        nombre_archivo=pendiente.nombre,
         tipo_importacion=tipo,
         total_filas=total_filas,
         filas_preview=filas_preview_obj,
@@ -188,17 +206,11 @@ def procesar_archivo(
     """
     Confirma y procesa el archivo, ejecutando UPSERT en la base de datos.
     """
-    import json
-    import traceback
-
-    if _archivos_pendientes.get(archivo_id, {}).get("propietario") != (current_user.id, current_user.departamento_id):
-        raise HTTPException(status_code=404, detail="Archivo no encontrado o expirado")
-
     if tipo not in TIPOS_IMPORTACION:
         raise HTTPException(status_code=400, detail=f"Tipo inválido: {tipo}")
 
-    info = _archivos_pendientes[archivo_id]
-    ruta_archivo = info["ruta"]
+    pendiente = _pendiente(db, current_user, archivo_id, bloquear=True)
+    ruta_archivo = str(_ruta(pendiente))
 
     try:
         # Leer todas las filas
@@ -214,7 +226,10 @@ def procesar_archivo(
                 "errores": errores
             })
 
-        # Procesar importación
+        # Consumir en la misma transacción que el primer lote. Otra confirmación
+        # espera el bloqueo y después de confirmar ya no encontrará el pendiente.
+        db.delete(pendiente)
+        db.flush()
         log = procesar_importacion(
             db=db,
             tipo=tipo,
@@ -222,18 +237,23 @@ def procesar_archivo(
             mapeo=mapeo,
             usuario_id=current_user.id,
             usuario_nombre=current_user.nombre_completo,
-            nombre_archivo=info["nombre_original"],
+            nombre_archivo=pendiente.nombre,
             ruta_archivo=ruta_archivo,
-            tamano_kb=info["tamano_kb"]
+            tamano_kb=pendiente.tamano_kb
         )
 
         # Mover archivo según resultado
         paths = get_upload_paths()
         destino = paths["processed"] if log.estado in ["COMPLETADO", "PARCIAL"] else paths["failed"]
-        shutil.move(ruta_archivo, str(destino / Path(ruta_archivo).name))
-
-        # Limpiar de memoria
-        del _archivos_pendientes[archivo_id]
+        ruta_final = str(destino / Path(ruta_archivo).name)
+        try:
+            shutil.move(ruta_archivo, ruta_final)
+        except OSError:
+            # Los datos ya fueron confirmados. No pedir que se reimporte el lote.
+            logger.exception("No se pudo archivar la importación %s", log.id)
+        else:
+            log.ruta_archivo = ruta_final
+            db.commit()
 
         return ResultadoImportacion(
             log_id=log.id,
@@ -250,12 +270,12 @@ def procesar_archivo(
         )
 
     except HTTPException:
+        db.rollback()
         raise
-    except Exception as e:
-        # Capturar el error real y mostrarlo en los logs de Docker
-        error_trace = traceback.format_exc()
-        print(f"❌ ERROR CRÍTICO EN IMPORTACIÓN:\n{error_trace}")
-        raise HTTPException(status_code=500, detail=f"Error interno al procesar: {e!s}") from e
+    except Exception as exc:
+        db.rollback()
+        logger.exception("Error de procesamiento de la carga %s", archivo_id)
+        raise HTTPException(500, "No se pudo procesar el archivo. Revise el historial antes de reintentar.") from exc
 
 
 # ============================================================

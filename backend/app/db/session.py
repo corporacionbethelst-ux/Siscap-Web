@@ -53,7 +53,7 @@ def _filtros(ambito):
     filtros = [
         with_loader_criteria(modelo, modelo.departamento_id.in_(areas), include_aliases=True)
         for modelo in (m.Zona, m.PuntoControl, m.Sesion, m.MovimientoPersonal, m.MovimientoMaterial,
-                       m.MovimientoVisitante, m.ImportacionLog)
+                       m.MovimientoVisitante, m.ImportacionLog, m.ImportacionPendiente)
     ]
     for modelo, permiso in (
         (m.Personal, m.PermisoPersonal), (m.Visitante, m.PermisoVisitante), (m.Vehiculo, m.PermisoVehiculo),

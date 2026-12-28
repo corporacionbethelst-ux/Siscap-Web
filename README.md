@@ -15,9 +15,9 @@ Aplicación web para el control de acceso, materiales y visitantes en puntos de 
 
 **Organización del backend:** `api/` (rutas por módulo), `crud/` (acceso a datos), `models/` (tablas), `schemas/` (validación), `core/` (config, seguridad, motor UPSERT de importación).
 
-**Fase 3.** El [Departamento Central](docs/central.md) está disponible en `/dept/central` para ADMIN y GESTOR_CENTRAL. Incluye resumen en vivo, filtros combinados, movimientos, turnos, eventos, auditoría y gestión de accesos. El [modelo departamental](docs/modelo-departamental.md) conserva las identidades globales y el bloqueo por punto. DPP y Sala Situacional mantienen sus rutas.
+El [Departamento Central](docs/central.md) está disponible en `/dept/central` para ADMIN y GESTOR_CENTRAL. Incluye resumen en vivo, filtros combinados, movimientos, turnos, eventos, auditoría y gestión de accesos. El [modelo departamental](docs/modelo-departamental.md) conserva las identidades globales y el bloqueo por punto. DPP y Sala Situacional mantienen sus rutas.
 
-La API requiere la migración `0003_central`. ADMIN puede delegar la gestión a GESTOR_CENTRAL. Los usuarios con tokens anteriores necesitan iniciar sesión de nuevo para entrar a Central.
+La API requiere la migración `0004_pendientes`. ADMIN puede delegar la gestión a GESTOR_CENTRAL. Los usuarios con tokens anteriores necesitan iniciar sesión de nuevo para entrar a Central.
 
 **Rutas por cuenta.** El portal público ofrece las tres entradas conocidas. Tras iniciar sesión, la API identifica el departamento de la cuenta y entrega el catálogo completo únicamente a los perfiles de Central. Los nuevos departamentos operativos utilizan `/dept/<id>` y las mismas páginas de turnos, movimientos y consultas. El operador puede entrar directamente por `/login`. Las rutas cortas de DPP siguen disponibles.
 
@@ -49,27 +49,60 @@ uvicorn app.main:app --reload # http://localhost:8000/docs
 cd frontend && npm install && npm run dev  # http://localhost:5173
 ```
 
-## 📦 Despliegue en producción
+## Topología de producción · Fase 4
 
-Antes de iniciar los servicios con esta versión, aplicar la [guía de migración](backend/migrations/README) en una ventana sin escrituras. La API comprueba la versión de PostgreSQL al arrancar. En bases v6 sin versión, verificar la estructura y registrar la línea base antes de actualizar.
-
-```bash
-cp .env.production .env.production.local   # Y rellene secretos (nunca versionar)
-docker compose -f docker-compose.production.yml --env-file .env.production.local build
-docker compose -f docker-compose.production.yml --env-file .env.production.local up -d --wait db
-# Solo para una base vacía o con revisión de Alembic verificada
-docker compose -f docker-compose.production.yml --env-file .env.production.local run --rm backend alembic upgrade head
-docker compose -f docker-compose.production.yml --env-file .env.production.local up -d
-./scripts/healthcheck.sh                   # verificación db/backend/frontend
-./scripts/backup.sh ./backups              # pg_dump + uploads + checksums (retención 30 días)
-./scripts/restore.sh backups/siscap_db_<TS>.dump
+```mermaid
+flowchart LR
+    Cliente[Navegador] -->|HTTPS 443| Proxy[Nginx TLS]
+    Proxy -->|SPA y recursos| Web[Nginx con React]
+    Proxy -->|API, SSE y health| API[Gunicorn con 4 procesos Uvicorn]
+    API -->|Consultas y LISTEN| DB[(PostgreSQL 15)]
+    API --> Archivos[(uploads_prod)]
+    Inicio[Inicialización única por arranque] --> DB
+    Inicio --> Archivos
 ```
 
-Coloque sus certificados en `nginx/ssl/fullchain.pem` y `nginx/ssl/privkey.pem` (ignorados por git). El proxy aplica HSTS, rate limiting (login 5 r/m) y redirige HTTP→HTTPS.
+El proxy redirige HTTP a HTTPS, limita los intentos de inicio de sesión y entrega los eventos de `/api/consolidacion/stream` sin almacenamiento intermedio. Solo se publican los puertos 80 y 443. Cada suscripción SSE usa una conexión de escucha adicional a las de consulta. Dimensionar PostgreSQL para el número de paneles abiertos y procesos.
 
-## Pruebas y migraciones · Fase 3
+| Departamento inicial | Operación y permisos |
+|---|---|
+| DPP | Mantiene las rutas y sesiones por punto de control. |
+| SS | Sala Situacional consulta DPP inicialmente. Central puede modificar su alcance. |
+| CENTRAL | Consolida los departamentos autorizados en tiempo real y registra las consultas y cambios. |
 
-Esta fase usa el esquema `0003_central` sin cambios de tablas. Actualizar también la API para incluir el departamento en el perfil, las opciones de puntos y la paginación estable de auditoría.
+El inicializador conserva cuentas, contraseñas y alcances ya configurados. Las identidades de personal, visitantes y vehículos son globales con permisos por departamento. Dar de alta las nuevas áreas desde Gestión cuando se confirmen sus nombres y códigos. Sus páginas usan las rutas dinámicas existentes.
+
+## 📦 Despliegue en producción
+
+Ensayar primero en una copia aislada, con respaldo recuperable de PostgreSQL y del volumen de archivos de la misma ventana sin escrituras. Seguir la [guía de migración](backend/migrations/README) para identificar la revisión y adoptar bases v6 sin versión. Completar las importaciones pendientes antes de detener el sistema anterior. Conservar el nombre del proyecto Compose y los volúmenes al actualizar.
+
+1. Si todavía no hay configuración local, ejecutar `cp .env.production .env.production.local` y `chmod 600 .env.production.local`. Completar los secretos en la copia local. Para una instalación nueva usar valores independientes generados con `openssl rand -hex 32`. Las credenciales de PostgreSQL se interpolan en la URL y deben ser seguras para URL. En instalaciones existentes conservar los valores del servidor y comprobar que el entorno de la terminal no los sustituya.
+2. Colocar los certificados TLS en `nginx/ssl/fullchain.pem` y `nginx/ssl/privkey.pem`. Mantenerlos fuera del repositorio.
+3. Configurar `SISCAP_ADMIN_PASSWORD` solo en una instalación sin usuarios. El servicio `inicializar` crea únicamente la cuenta `admin` con esa clave (mínimo 12 caracteres y máximo 72 bytes). Si existen cuentas anteriores, verificar un ADMIN activo y rotar cualquier credencial de demostración antes de habilitar el acceso.
+4. Con el servicio anterior detenido y la base verificada, ejecutar desde la raíz en Bash.
+
+```bash
+produccion=(docker compose --env-file .env.production.local -f docker-compose.production.yml)
+"${produccion[@]}" config --quiet
+"${produccion[@]}" build backend frontend
+"${produccion[@]}" up -d --wait db
+"${produccion[@]}" run --rm --no-deps backend alembic current
+# Continuar solo en una base vacía o con la revisión previa verificada.
+"${produccion[@]}" run --rm --no-deps backend alembic upgrade head
+"${produccion[@]}" run --rm --no-deps backend alembic check
+"${produccion[@]}" up -d --no-build
+"${produccion[@]}" ps -a
+# Sustituir por el dominio cubierto por el certificado.
+SISCAP_BASE_URL=https://siscap.ejemplo.org ./scripts/healthcheck.sh
+```
+
+`inicializar` debe terminar con código 0. Solo entonces se inicia la API. Tras verificar el acceso inicial, retirar la clave de arranque de la configuración y eliminar el contenedor finalizado con `"${produccion[@]}" rm -f inicializar`. Comprobar la apertura y cierre de un turno, la visibilidad de Sala y la actualización del panel de Central. El esquema se migra explícitamente.
+
+Para respaldar, suspender las escrituras y ejecutar `./scripts/backup.sh ./backups` con los contenedores de la base y API en ejecución. Definir `POSTGRES_USER` y `POSTGRES_DB` si se personalizaron. Validar el manifiesto con `sha256sum -c backups/checksums_<marca>.sha256` sustituyendo la marca. Probar la restauración con `pg_restore --exit-on-error --no-owner` en una base vacía y extraer el archivo de uploads correspondiente en un volumen aislado. Comprobar permisos, pendientes, historial y recuentos antes de reabrir. El script de restauración de la base por sí solo no recupera los archivos.
+
+## Pruebas y migraciones
+
+GitHub Actions ejecuta Ruff, Mypy y pytest con PostgreSQL 15. Exige al menos 70 % de cobertura de líneas en **cada** paquete de API, CRUD y núcleo. También ejecuta TypeScript, Vitest y la compilación de Vite. Un trabajo independiente construye las imágenes, migra una base desechable y prueba HTTPS, la interfaz, SSE, la importación concurrente entre dos instancias y la creación del respaldo.
 
 Desde `frontend/` con Node.js 20
 
@@ -89,20 +122,24 @@ Desde `backend/` con Python 3.11
 
 ```bash
 python -m pip install -r requirements-dev.txt
-python -m pytest tests -q
+python -m pytest tests -q --cov=app.api --cov=app.crud --cov=app.core --cov-report=term-missing
+for area in api crud core; do
+  python -m coverage report --include="app/$area/*" --fail-under=70 --precision=2 || break
+done
 ```
 
-Sin `TEST_POSTGRES_URL` se utiliza SQLite en memoria y se omiten siete pruebas
+Sin `TEST_POSTGRES_URL` se utiliza SQLite en memoria y se omiten las pruebas
 específicas de PostgreSQL. Para la validación completa, configurar esa variable
 con una URL PostgreSQL 15 sin parámetros, en un servidor de pruebas con permiso
 para crear bases, y repetir pytest. La suite crea y elimina sus propias bases
 `siscap_test_<uuid>`. La conexión inicial solo sirve para gestionar esas bases.
-La CI ejecuta la suite sobre PostgreSQL 15.
 
 Se prueban el ciclo de turnos y sus permisos, el aislamiento de movimientos
 entre sesiones, el alcance configurable de Sala, las nueve categorías de importación,
 el índice parcial y la instalación, adopción y reversión de la línea base.
 La API v6 registra y consulta movimientos. No expone edición ni eliminación.
+
+**Importaciones entre procesos.** PostgreSQL guarda la referencia al archivo y su propietario. El volumen compartido conserva el archivo. Solo el administrador que lo subió puede previsualizarlo o confirmarlo dentro del mismo departamento. Dos confirmaciones simultáneas se serializan y solo una lo procesa.
 
 **Importaciones parciales.** Cada fila se procesa con un punto de guardado
 de SQLAlchemy. Un error de validación, de tipo de dato o de integridad revierte
@@ -123,5 +160,3 @@ frontend/   src/{pages,components,services,config,types} Dockerfile[.prod]  ngin
 nginx/      nginx.conf + ssl/                            scripts/ backup|restore|healthcheck
 docker-compose.yml (dev) · docker-compose.production.yml (prod) · .env.production (plantilla)
 ```
-# Siscap-Web
-Sistema para en control de acceso de personal

@@ -1,0 +1,13 @@
+.env*
+*.log
+*.dump
+*.pem
+*.key
+**/__pycache__
+*.pyc
+uploads
+.*cache
+.coverage*
+.venv
+venv
+.git
