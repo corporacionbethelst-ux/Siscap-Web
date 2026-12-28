@@ -37,6 +37,8 @@ docker compose up -d db
 cd backend
 cp .env.example .env          # complete SECRET_KEY: python -c "import secrets; print(secrets.token_urlsafe(64))"
 pip install -r requirements.txt
+# Solo en una BD nueva y vacía, antes del primer arranque
+alembic upgrade head
 uvicorn app.main:app --reload # http://localhost:8000/docs
 
 # 3. Frontend
@@ -55,11 +57,40 @@ docker compose -f docker-compose.production.yml --env-file .env.production.local
 
 Coloque sus certificados en `nginx/ssl/fullchain.pem` y `nginx/ssl/privkey.pem` (ignorados por git). El proxy aplica HSTS, rate limiting (login 5 r/m) y redirige HTTP→HTTPS.
 
-## 🧪 Estado de verificación
+## Pruebas y migraciones · Fase 0
 
-- Backend: 67 rutas; autenticación JWT obligatoria en todos los módulos operativos (incluido `/api/personal` desde v6.0.1).
-- Frontend: compila con `tsc --noEmit` sin errores.
-- Pendiente: suite de pruebas automatizadas (pytest/vitest) y migraciones Alembic versionadas.
+**Para una base v6 con datos**, seguir la [guía de adopción y recuperación](backend/migrations/README)
+antes de ejecutar Alembic. La primera revisión representa el esquema existente.
+Cada cambio de esquema requiere una migración versionada y su prueba.
+
+Desde `backend/` con Python 3.11
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest tests -q
+```
+
+Sin `TEST_POSTGRES_URL` se utiliza SQLite en memoria y se omiten tres pruebas
+específicas de PostgreSQL. Para la validación completa, configurar esa variable
+con una URL PostgreSQL 15 sin parámetros, en un servidor de pruebas con permiso
+para crear bases, y repetir pytest. La suite crea y elimina sus propias bases
+`siscap_test_<uuid>`. La conexión inicial solo sirve para gestionar esas bases.
+La CI ejecuta la suite sobre PostgreSQL 15.
+
+Se prueban el ciclo de turnos y sus permisos, el aislamiento de movimientos
+entre sesiones, la lectura global de Sala, las nueve categorías de importación,
+el índice parcial y la instalación, adopción y reversión de la línea base.
+La API v6 registra y consulta movimientos. No expone edición ni eliminación.
+
+**Incidencia v6 en importaciones parciales.** Una fila inválida puede revertir
+filas válidas aún sin confirmar y dejar el contador de altas por encima de los
+registros guardados. La prueba `test_error_posterior_conserva_alta_anterior`
+reproduce la pérdida como fallo esperado estricto. Hasta corregirlo, contrastar
+las importaciones parciales con los registros persistidos. Al corregirlo,
+retirar la marca y exigir que pase la prueba.
+
+El [diagrama propuesto para la Fase 1](docs/modelo-departamental.md) está
+pendiente de aprobación. La revisión inicial mantiene el esquema v6.
 
 ## 🗂️ Estructura
 
