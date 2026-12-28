@@ -15,7 +15,9 @@ Aplicación web para el control de acceso, materiales y visitantes en puntos de 
 
 **Organización del backend:** `api/` (rutas por módulo), `crud/` (acceso a datos), `models/` (tablas), `schemas/` (validación), `core/` (config, seguridad, motor UPSERT de importación).
 
-**Fase 1.** El [modelo departamental](docs/modelo-departamental.md) mantiene DPP y Sala Situacional, y reserva CENTRAL para consolidación y gestión auditada. Personal, visitantes y vehículos conservan identidades globales con permisos departamentales. La vista central en tiempo real se desarrollará en las fases de API e interfaz.
+**Fase 2.** La [API del Departamento Central](docs/central.md) ofrece consolidación en tiempo real, gestión auditada, permisos por departamento y exportaciones. El [modelo departamental](docs/modelo-departamental.md) conserva las identidades globales. DPP y Sala Situacional mantienen su interfaz. La interfaz central queda para la Fase 3.
+
+La API requiere la migración `0003_central`. ADMIN puede delegar la gestión a GESTOR_CENTRAL. Los usuarios con tokens anteriores necesitan iniciar sesión de nuevo para entrar a Central.
 
 **Modularidad por departamento:** el frontend registra departamentos en `frontend/src/config/departamentos.ts`. Cada departamento nuevo (p. ej. **Sala Situacional**) se monta como rutas/hijos propios sin tocar los módulos de Protección y Prevención. En backend, los routers FastAPI se registran independientemente en `app/main.py`.
 
@@ -65,7 +67,7 @@ docker compose -f docker-compose.production.yml --env-file .env.production.local
 
 Coloque sus certificados en `nginx/ssl/fullchain.pem` y `nginx/ssl/privkey.pem` (ignorados por git). El proxy aplica HSTS, rate limiting (login 5 r/m) y redirige HTTP→HTTPS.
 
-## Pruebas y migraciones · Fase 1
+## Pruebas y migraciones · Fase 2
 
 **Para una base v6 con datos**, seguir la [guía de adopción y recuperación](backend/migrations/README)
 antes de ejecutar Alembic. La primera revisión representa el esquema existente.
@@ -78,7 +80,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest tests -q
 ```
 
-Sin `TEST_POSTGRES_URL` se utiliza SQLite en memoria y se omiten cinco pruebas
+Sin `TEST_POSTGRES_URL` se utiliza SQLite en memoria y se omiten siete pruebas
 específicas de PostgreSQL. Para la validación completa, configurar esa variable
 con una URL PostgreSQL 15 sin parámetros, en un servidor de pruebas con permiso
 para crear bases, y repetir pytest. La suite crea y elimina sus propias bases
@@ -86,7 +88,7 @@ para crear bases, y repetir pytest. La suite crea y elimina sus propias bases
 La CI ejecuta la suite sobre PostgreSQL 15.
 
 Se prueban el ciclo de turnos y sus permisos, el aislamiento de movimientos
-entre sesiones, la lectura global de Sala, las nueve categorías de importación,
+entre sesiones, el alcance configurable de Sala, las nueve categorías de importación,
 el índice parcial y la instalación, adopción y reversión de la línea base.
 La API v6 registra y consulta movimientos. No expone edición ni eliminación.
 

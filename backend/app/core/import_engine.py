@@ -285,7 +285,7 @@ def _procesar_fila(db: Session, tipo: str, fila: dict, mapeo: dict[str, str | No
 
 
 def _guardar_identidad(db, modelo, permiso, clave, datos):
-    """La unicidad es global. Un alta otorga acceso a DPP, una edición lo requiere."""
+    """La unicidad es global. Un alta otorga acceso al departamento, una edición lo requiere."""
     tabla = modelo.__table__
     identidad_id = db.scalar(select(tabla.c.id).where(tabla.c[clave] == datos[clave]))
     stmt = insert(modelo).values(**datos)
@@ -295,7 +295,7 @@ def _guardar_identidad(db, modelo, permiso, clave, datos):
         return "INSERT"
 
     acceso = db.query(permiso).filter_by(
-        departamento_id=id_departamento(), identidad_id=identidad_id, puede_editar=True,
+        departamento_id=db.info.get("escritura", id_departamento()), identidad_id=identidad_id, puede_editar=True,
     ).with_for_update().first()
     if not acceso:
         raise ValueError("Identidad sin permiso de edición en el departamento")

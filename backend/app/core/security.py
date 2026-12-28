@@ -1,14 +1,15 @@
 from datetime import UTC, datetime, timedelta
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.crud.auditoria import auditar
 from app.db.session import get_db
-from app.models.models import AlcanceSala, Usuario, id_departamento
+from app.models.models import AlcanceSala, Departamento, Usuario
 
 settings = get_settings()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -18,18 +19,22 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
 # CATÁLOGO DE ROLES DEL SISTEMA (única fuente de verdad)
 #   ADMIN           : control total (CRUD, liberación forzada, importación)
 #   OPERADOR        : operativo — aislado a su punto_control activo
-#   OBSERVADOR_SALA : Sala Situacional — proyección GLOBAL de solo lectura
-#                     del módulo Protección y Prevención. Sin mutaciones.
+#   OBSERVADOR_SALA : Sala Situacional — solo lectura de las áreas habilitadas
+#   GESTOR_CENTRAL  : gestión y consolidación a través de las rutas centrales
 # ============================================================
-ROLES_VALIDOS = {"ADMIN", "OPERADOR", "OBSERVADOR_SALA"}
+GESTOR = "GESTOR_CENTRAL"
+ROLES_VALIDOS = {"ADMIN", "OPERADOR", "OBSERVADOR_SALA", GESTOR}
 ROL_OPERATIVO = "OPERADOR"
 ROL_SALA = "OBSERVADOR_SALA"
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     return pwd_context.verify(plain_password, hashed_password)
 
+
 def get_password_hash(password: str) -> str:
     return pwd_context.hash(password)
+
 
 def create_access_token(data: dict, expires_delta: timedelta | None = None):
     to_encode = data.copy()
@@ -41,36 +46,110 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
     return encoded_jwt
 
-async def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: Session = Depends(get_db)
-) -> Usuario:
-    credentials_exception = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="No se pudieron validar las credenciales",
-        headers={"WWW-Authenticate": "Bearer"},
-    )
+
+def validar_cuenta(db: Session, usuario: Usuario):
+    area = db.get(Departamento, usuario.departamento_id, populate_existing=True)
+    tipos = {"OPERADOR": "operativo", "ADMIN": "operativo", ROL_SALA: "observacion", GESTOR: "central"}
+    if (
+        usuario.estatus != "ACTIVO"
+        or not area
+        or area.estado != "activo"
+        or area.tipo != tipos.get(usuario.rol)
+        or (usuario.rol == GESTOR and area.codigo != "CENTRAL")
+    ):
+        raise HTTPException(403, "Cuenta o departamento sin autorización")
+    return area
+
+
+def autenticar(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> Usuario:
+    from jose import JWTError
+
+    from app.crud.user import get_usuario_by_username
+
+    for clave in ("central", "ambito", "escritura", "token_v6"):
+        db.info.pop(clave, None)
+    invalido = HTTPException(401, "Sesión inválida o vencida", headers={"WWW-Authenticate": "Bearer"})
     try:
-        from jose import jwt
+        claims = jwt.decode(
+            token,
+            settings.SECRET_KEY,
+            algorithms=[settings.ALGORITHM],
+            options={"require_exp": True, "require_sub": True},
+        )
+    except JWTError:
+        raise invalido from None
+    usuario = get_usuario_by_username(db, claims["sub"])
+    if not usuario or claims.get("rol") != usuario.rol:
+        raise invalido
+    area = validar_cuenta(db, usuario)
+    if "departamento_id" not in claims:
+        # Compatibilidad acotada a tokens v6 firmados y aún vigentes, en su ámbito original.
+        origen = {"ADMIN": "DPP", "OPERADOR": "DPP", ROL_SALA: "SS"}
+        if origen.get(usuario.rol) != area.codigo:
+            raise invalido
+        db.info["token_v6"] = True
+    elif claims["departamento_id"] != usuario.departamento_id:
+        raise invalido
+    return usuario
 
-        from app.core.config import get_settings
-        settings = get_settings()
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        username: str = payload.get("sub")
-        if username is None:
-            raise credentials_exception
-    except Exception:
-        # Token inválido/expirado/firmado distinto → credenciales no válidas (401).
-        raise credentials_exception from None
 
-    usuario = db.query(Usuario).filter(Usuario.usuario == username).first()
-    if usuario is None:
-        raise credentials_exception
-    # La revocación de DPP también cubre las rutas de consulta compartidas de v6.
-    if usuario.rol == ROL_SALA and not db.query(AlcanceSala).filter_by(
-        sala_id=usuario.departamento_id, departamento_visible_id=id_departamento()
-    ).first():
-        raise HTTPException(status_code=403, detail="Sala sin acceso a DPP")
+def habilitar_central(db: Session, usuario: Usuario):
+    if usuario.rol not in ("ADMIN", GESTOR):
+        raise HTTPException(403, "Se requiere gestión central")
+    if db.info.get("token_v6"):
+        raise HTTPException(401, "Inicie sesión de nuevo para acceder a Central")
+    db.info["central"] = True
+    return usuario
+
+
+def require_central(usuario: Usuario = Depends(autenticar), db: Session = Depends(get_db)):
+    return habilitar_central(db, usuario)
+
+
+def require_dept_access(
+    depto_id: int, usuario: Usuario = Depends(require_central), db: Session = Depends(get_db)
+) -> Departamento:
+    """Resuelve el destino explícito solo tras autorizar la administración transversal."""
+    area = db.get(Departamento, depto_id)
+    if area is None:
+        raise HTTPException(404, "Departamento inexistente")
+    return area
+
+
+def get_current_user(
+    request: Request, usuario: Usuario = Depends(autenticar), db: Session = Depends(get_db)
+) -> Usuario:
+    if usuario.rol == GESTOR:
+        raise HTTPException(403, "El gestor opera mediante las rutas centrales")
+    if usuario.rol == ROL_SALA:
+        areas = tuple(
+            i
+            for (i,) in db.query(Departamento.id)
+            .join(AlcanceSala, AlcanceSala.departamento_visible_id == Departamento.id)
+            .filter(
+                AlcanceSala.sala_id == usuario.departamento_id,
+                Departamento.tipo == "operativo",
+                Departamento.estado == "activo",
+            )
+            .order_by(Departamento.id)
+        )
+        if not areas:
+            raise HTTPException(403, "Sala sin departamentos autorizados")
+        db.info["ambito"] = areas
+        if request.method == "GET" or request.url.path.startswith("/api/historial/"):
+            auditar(
+                db,
+                usuario,
+                "CONSULTA_SALA",
+                areas,
+                "Supervisión de Sala",
+                lectura=True,
+                datos={"ruta": request.scope["route"].path},
+            )
+            db.commit()
+    else:
+        db.info["ambito"] = (usuario.departamento_id,)
+        db.info["escritura"] = usuario.departamento_id
     return usuario
 
 

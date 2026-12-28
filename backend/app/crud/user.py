@@ -6,7 +6,8 @@ from app.schemas.user import UsuarioCreate, UsuarioUpdate
 
 
 def get_usuario_by_username(db: Session, usuario: str):
-    return db.query(Usuario).filter(Usuario.usuario == usuario).first()
+    return (db.query(Usuario).execution_options(identificar_usuario=True)
+            .populate_existing().filter(Usuario.usuario == usuario).first())
 
 def get_usuario_by_id(db: Session, usuario_id: int):
     return db.query(Usuario).filter(Usuario.id == usuario_id).first()

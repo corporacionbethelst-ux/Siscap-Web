@@ -11,7 +11,7 @@ def seed_departamentos(db: Session):
     iniciales = (
         ("DPP", "Departamento de Protección y Prevención", "operativo", "activo", 1, "#2563EB"),
         ("SS", "Departamento de Sala Situacional", "observacion", "activo", 2, "#059669"),
-        ("CENTRAL", "Departamento Central", "central", "proximamente", 3, "#075985"),
+        ("CENTRAL", "Departamento Central", "central", "activo", 3, "#075985"),
     )
     existentes = {d.codigo: d for d in db.query(Departamento)}
     nuevo = "SS" not in existentes
@@ -57,18 +57,19 @@ def seed_database(db: Session):
             db.add_all(turnos)
 
         # 2. Usuarios por defecto
-        if db.query(Usuario).filter(Usuario.usuario == "admin").count() == 0:
+        usuarios = db.query(Usuario).execution_options(identificar_usuario=True)
+        if usuarios.filter(Usuario.usuario == "admin").count() == 0:
             db.add(Usuario(
                 usuario="admin", password=pwd_context.hash("admin123"),
                 nombre_completo="Administrador del Sistema", rol="ADMIN",
             ))
-        if db.query(Usuario).filter(Usuario.usuario == "operador").count() == 0:
+        if usuarios.filter(Usuario.usuario == "operador").count() == 0:
             db.add(Usuario(
                 usuario="operador", password=pwd_context.hash("operador123"),
                 nombre_completo="Operador del Sistema", rol="OPERADOR",
             ))
         # Usuario demo del módulo Sala Situacional (SOLO LECTURA global de DPP)
-        if db.query(Usuario).filter(Usuario.usuario == "sala").count() == 0:
+        if usuarios.filter(Usuario.usuario == "sala").count() == 0:
             db.add(Usuario(
                 usuario="sala", password=pwd_context.hash("sala123"),
                 nombre_completo="Observador Sala Situacional", rol="OBSERVADOR_SALA",

@@ -20,6 +20,7 @@ class UsuarioUpdate(BaseModel):
 
 class UsuarioResponse(UsuarioBase):
     id: int
+    departamento_id: int
     fecha_creacion: datetime
 
     class Config:

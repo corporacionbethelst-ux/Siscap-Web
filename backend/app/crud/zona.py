@@ -125,6 +125,8 @@ def get_punto_control_by_id(db: Session, punto_id: int):
 
 
 def crear_punto_control(db: Session, nombre: str, zona_id: int | None = None):
+    if zona_id is not None and not get_zona_by_id(db, zona_id):
+        raise ValueError("Zona no encontrada")
     existente = db.query(PuntoControl).filter(
         PuntoControl.nombre == nombre.upper().strip()
     ).first()
@@ -150,6 +152,9 @@ def actualizar_punto_control(db: Session, punto_id: int, data) -> PuntoControl:
 
     update_data = data.model_dump(exclude_unset=True)
 
+    zona_id = update_data.get("zona_id")
+    if zona_id is not None and not get_zona_by_id(db, zona_id):
+        raise ValueError("Zona no encontrada")
     if update_data.get("nombre"):
         nuevo_nombre = update_data["nombre"].upper().strip()
         if nuevo_nombre != punto.nombre:

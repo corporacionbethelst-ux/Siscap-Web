@@ -4,8 +4,18 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.models import Evento, EventoDepartamento, Personal, PuntoControl, Sesion, Turno, id_departamento
+from app.models.models import Departamento, Evento, EventoDepartamento, Personal, PuntoControl, Sesion, Turno, Usuario
 from app.utils.turnos import calcular_rango_turno
+
+
+def sesion_operativa(db, usuario, sesion_id, *, activa=False):
+    consulta = db.query(Sesion).filter_by(id=sesion_id)
+    if usuario.rol == "OPERADOR":
+        consulta = consulta.filter_by(usuario_id=usuario.id)
+    if activa:
+        # Evita insertar movimientos después de un cierre concurrente.
+        consulta = consulta.filter_by(estado="ACTIVA").with_for_update(read=True)
+    return consulta.first()
 
 
 def get_turnos_activos(db: Session):
@@ -38,15 +48,22 @@ def crear_sesion(db: Session, usuario_id: int, usuario_nombre: str, data, forzar
 
     nombre_punto = (data.punto_control or "").strip().upper()
     puntos = db.query(PuntoControl).filter(
-        PuntoControl.departamento_id == id_departamento(),
         func.upper(func.trim(PuntoControl.nombre)) == nombre_punto,
     ).limit(2).all()
     if len(puntos) != 1:
         raise ValueError("El punto de control no existe o su nombre es ambiguo")
     punto = puntos[0]
+    # Coordinar la apertura con cambios de estado y adscripción desde Central.
+    areas = db.query(Departamento).filter_by(id=punto.departamento_id, estado="activo")
+    area = areas.with_for_update(read=True).first()
+    cuenta = db.query(Usuario).filter_by(
+        id=usuario_id, departamento_id=punto.departamento_id, estatus="ACTIVO"
+    ).with_for_update(read=True).first()
+    if not area or not cuenta:
+        raise ValueError("La cuenta o el departamento ya no están disponibles")
     sesion_punto_ocupado = db.query(Sesion).filter(
         Sesion.punto_control_id == punto.id, Sesion.estado == "ACTIVA"
-    ).first()
+    ).with_for_update().first()
 
     if sesion_punto_ocupado and not forzar:
         raise ValueError(
@@ -138,3 +155,16 @@ def crear_sesion(db: Session, usuario_id: int, usuario_nombre: str, data, forzar
         ) from None
     db.refresh(sesion)
     return sesion
+
+
+def liberar_sesion(db, sesion, actor, razon):
+    """Aplicar a un turno activo ya bloqueado. El llamador confirma todo el lote."""
+    ahora = datetime.now()
+    sesion.estado = "LIBERADA_ADMIN"
+    sesion.hora_fin = ahora
+    db.add(Evento(
+        sesion_id=sesion.id, usuario=actor.usuario, actor_id=actor.id, tipo_evento="SEGURIDAD",
+        accion="LIBERACION_PUNTO", razon=razon, instante=ahora, fecha=ahora.date(), hora=ahora.strftime("%H:%M:%S"),
+        detalle=f"Punto liberado: {sesion.punto_control} | Ocupaba: {sesion.usuario_nombre} | Razón: {razon}",
+        departamentos=[EventoDepartamento(departamento_id=sesion.departamento_id)],
+    ))

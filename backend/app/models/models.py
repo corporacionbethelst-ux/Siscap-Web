@@ -284,6 +284,7 @@ class Evento(Base):
     __table_args__ = (
         # RENDIMIENTO (M-1): trazabilidad por sesión en historial de auditoría.
         Index("idx_evento_sesion_fecha", "sesion_id", "fecha"),
+        Index("ix_eventos_tipo_fecha", "tipo_evento", "fecha"),
     )
 
 
@@ -292,6 +293,7 @@ class Evento(Base):
 # ============================================================
 class EventoDepartamento(Base):
     __tablename__ = "eventos_departamentos"
+    __table_args__ = (Index("ix_eventos_area", "departamento_id", "evento_id"),)
 
     evento_id = Column(Integer, ForeignKey("eventos.id"), primary_key=True)
     departamento_id = Column(Integer, ForeignKey("departamentos.id"), primary_key=True)

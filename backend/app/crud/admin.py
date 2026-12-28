@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.core.security import get_password_hash
+from app.crud.auditoria import auditar
 from app.models.models import (
     EmpresaForanea,
     Evento,
@@ -10,21 +11,29 @@ from app.models.models import (
     Usuario,
     id_departamento,
 )
-from app.schemas.admin import UsuarioCreate, UsuarioUpdate
+from app.schemas.admin import UsuarioAdminResponse, UsuarioCreate, UsuarioUpdate
 
 
 # ============================================================
 # USUARIOS
 # ============================================================
-def get_usuarios(db: Session):
-    return db.query(Usuario).order_by(Usuario.id).all()
+def get_usuarios(db: Session, actor):
+    filas = db.query(Usuario).order_by(Usuario.id).all()
+    areas = {u.departamento_id for u in filas}
+    if areas - {actor.departamento_id}:
+        auditar(db, actor, "LISTAR_USUARIOS", areas, "Administración de cuentas DPP y Sala", lectura=True)
+        resultado = [UsuarioAdminResponse.model_validate(u) for u in filas]
+        db.commit()
+        return resultado
+    return filas
 
 def get_usuario_by_id(db: Session, usuario_id: int):
     return db.query(Usuario).filter(Usuario.id == usuario_id).first()
 
-def crear_usuario(db: Session, data: UsuarioCreate):
+def crear_usuario(db: Session, data: UsuarioCreate, actor):
     # Verificar si el usuario ya existe
-    existente = db.query(Usuario).filter(Usuario.usuario == data.usuario).first()
+    usuarios = db.query(Usuario).execution_options(identificar_usuario=True)
+    existente = usuarios.filter(Usuario.usuario == data.usuario).first()
     if existente:
         raise ValueError("El usuario ya existe")
 
@@ -37,16 +46,21 @@ def crear_usuario(db: Session, data: UsuarioCreate):
         estatus="ACTIVO"
     )
     db.add(usuario)
+    db.flush()
+    if usuario.departamento_id != actor.departamento_id:
+        auditar(db, actor, "CREAR_USUARIO", [usuario.departamento_id], "Alta de cuenta de Sala",
+                datos={"usuario_id": usuario.id, "rol": usuario.rol})
     db.commit()
     db.refresh(usuario)
     return usuario
 
-def actualizar_usuario(db: Session, usuario_id: int, data: UsuarioUpdate):
-    usuario = get_usuario_by_id(db, usuario_id)
+def actualizar_usuario(db: Session, usuario_id: int, data: UsuarioUpdate, actor):
+    usuario = db.query(Usuario).filter_by(id=usuario_id).with_for_update().first()
     if not usuario:
         raise ValueError("Usuario no encontrado")
 
-    update_data = data.dict(exclude_unset=True)
+    origen = usuario.departamento_id
+    update_data = data.model_dump(exclude_unset=True)
 
     # Si hay contraseña, hashearla
     if update_data.get("password"):
@@ -54,11 +68,20 @@ def actualizar_usuario(db: Session, usuario_id: int, data: UsuarioUpdate):
     elif "password" in update_data:
         del update_data["password"]
 
-    if update_data.get("rol"):
+    if "rol" in update_data and not update_data["rol"]:
+        raise ValueError("El rol es obligatorio")
+    if update_data.get("rol") and update_data["rol"] != usuario.rol:
+        if db.query(Sesion).filter_by(usuario_id=usuario.id, estado="ACTIVA").first():
+            raise ValueError("El usuario tiene un turno abierto")
         update_data["departamento_id"] = id_departamento("SS" if update_data["rol"] == "OBSERVADOR_SALA" else "DPP")
     for field, value in update_data.items():
         setattr(usuario, field, value)
 
+    db.flush()
+    areas = {origen, usuario.departamento_id}
+    if areas - {actor.departamento_id}:
+        auditar(db, actor, "EDITAR_USUARIO", areas, "Administración de cuentas DPP y Sala",
+                datos={"usuario_id": usuario.id, "rol": usuario.rol, "campos": sorted(update_data)})
     db.commit()
     db.refresh(usuario)
     return usuario

@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 from app.api.auth import get_current_user
 from app.core.security import require_operativo
 from app.crud import visitante as crud_visitante
+from app.crud.sesion import sesion_operativa
 from app.db.session import get_db
-from app.models.models import Sesion, Usuario
+from app.models.models import Usuario
 from app.schemas.visitante import (
     EmpresaResponse,
     GerenciaResponse,
@@ -63,7 +64,7 @@ def registrar_movimiento(
     if data.tipo_movimiento not in ["ENTRADA", "SALIDA"]:
         raise HTTPException(status_code=400, detail="Tipo de movimiento inválido")
 
-    sesion = db.query(Sesion).filter(Sesion.id == sesion_id, Sesion.estado == "ACTIVA").first()
+    sesion = sesion_operativa(db, current_user, sesion_id, activa=True)
     if not sesion:
         raise HTTPException(status_code=400, detail="No hay sesión activa")
 
@@ -81,7 +82,7 @@ def listar_movimientos_turno(
     current_user: Usuario = Depends(get_current_user)
 ):
     """Lista SOLO los visitantes del punto de control activo."""
-    sesion = db.query(Sesion).filter(Sesion.id == sesion_id).first()
+    sesion = sesion_operativa(db, current_user, sesion_id)
     if not sesion:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
     return crud_visitante.listar_visitantes_del_punto(db, sesion)
@@ -94,7 +95,7 @@ def estadisticas_visitantes_turno(
     current_user: Usuario = Depends(get_current_user)
 ):
     """Devuelve conteo SOLO del punto de control activo."""
-    sesion = db.query(Sesion).filter(Sesion.id == sesion_id).first()
+    sesion = sesion_operativa(db, current_user, sesion_id)
     if not sesion:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
     entradas = crud_visitante.contar_visitantes_punto(db, sesion, "ENTRADA")
