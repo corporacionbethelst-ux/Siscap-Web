@@ -1,3 +1,8 @@
+from pathlib import Path
+
+from alembic.config import Config
+from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy.orm import Session
 
 from app.core.seed import seed_database
@@ -11,15 +16,25 @@ from app.models import models  # noqa
 def init_db():
     """
     Inicializa la base de datos y el sistema de archivos:
-    1. Crea todas las tablas definidas en los modelos si no existen.
+    1. Verifica la versión del esquema PostgreSQL antes de cargar datos.
     2. Crea las carpetas de uploads.
     3. Ejecuta el script de datos iniciales (seed).
     """
     print("🔄 Inicializando base de datos...")
 
-    # 1. Crear tablas
-    Base.metadata.create_all(bind=engine)
-    print("✅ Tablas de la base de datos creadas/verificadas correctamente.")
+    if engine.dialect.name == "postgresql":
+        # create_all no transforma tablas existentes y dejaría un esquema v6 incompleto.
+        config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+        esperada = ScriptDirectory.from_config(config).get_current_head()
+        with engine.connect() as conn:
+            actual = MigrationContext.configure(conn).get_current_revision()
+        if actual != esperada:
+            raise RuntimeError(
+                f"Se requiere la revisión {esperada} (actual: {actual}). "
+                "Consulte migrations/README antes de migrar con Alembic."
+            )
+    else:
+        Base.metadata.create_all(bind=engine)
 
     # 2. Crear carpetas de uploads (NUEVO)
     try:

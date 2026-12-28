@@ -15,6 +15,8 @@ Aplicación web para el control de acceso, materiales y visitantes en puntos de 
 
 **Organización del backend:** `api/` (rutas por módulo), `crud/` (acceso a datos), `models/` (tablas), `schemas/` (validación), `core/` (config, seguridad, motor UPSERT de importación).
 
+**Fase 1.** El [modelo departamental](docs/modelo-departamental.md) mantiene DPP y Sala Situacional, y reserva CENTRAL para consolidación y gestión auditada. Personal, visitantes y vehículos conservan identidades globales con permisos departamentales. La vista central en tiempo real se desarrollará en las fases de API e interfaz.
+
 **Modularidad por departamento:** el frontend registra departamentos en `frontend/src/config/departamentos.ts`. Cada departamento nuevo (p. ej. **Sala Situacional**) se monta como rutas/hijos propios sin tocar los módulos de Protección y Prevención. En backend, los routers FastAPI se registran independientemente en `app/main.py`.
 
 ## 🔐 Reglas de negocio críticas
@@ -47,9 +49,15 @@ cd frontend && npm install && npm run dev  # http://localhost:5173
 
 ## 📦 Despliegue en producción
 
+Antes de iniciar los servicios con esta versión, aplicar la [guía de migración](backend/migrations/README) en una ventana sin escrituras. La API comprueba la versión de PostgreSQL al arrancar. En bases v6 sin versión, verificar la estructura y registrar la línea base antes de actualizar.
+
 ```bash
 cp .env.production .env.production.local   # Y rellene secretos (nunca versionar)
-docker compose -f docker-compose.production.yml --env-file .env.production.local up -d --build
+docker compose -f docker-compose.production.yml --env-file .env.production.local build
+docker compose -f docker-compose.production.yml --env-file .env.production.local up -d --wait db
+# Solo para una base vacía o con revisión de Alembic verificada
+docker compose -f docker-compose.production.yml --env-file .env.production.local run --rm backend alembic upgrade head
+docker compose -f docker-compose.production.yml --env-file .env.production.local up -d
 ./scripts/healthcheck.sh                   # verificación db/backend/frontend
 ./scripts/backup.sh ./backups              # pg_dump + uploads + checksums (retención 30 días)
 ./scripts/restore.sh backups/siscap_db_<TS>.dump
@@ -57,7 +65,7 @@ docker compose -f docker-compose.production.yml --env-file .env.production.local
 
 Coloque sus certificados en `nginx/ssl/fullchain.pem` y `nginx/ssl/privkey.pem` (ignorados por git). El proxy aplica HSTS, rate limiting (login 5 r/m) y redirige HTTP→HTTPS.
 
-## Pruebas y migraciones · Fase 0
+## Pruebas y migraciones · Fase 1
 
 **Para una base v6 con datos**, seguir la [guía de adopción y recuperación](backend/migrations/README)
 antes de ejecutar Alembic. La primera revisión representa el esquema existente.
@@ -70,7 +78,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest tests -q
 ```
 
-Sin `TEST_POSTGRES_URL` se utiliza SQLite en memoria y se omiten cuatro pruebas
+Sin `TEST_POSTGRES_URL` se utiliza SQLite en memoria y se omiten cinco pruebas
 específicas de PostgreSQL. Para la validación completa, configurar esa variable
 con una URL PostgreSQL 15 sin parámetros, en un servidor de pruebas con permiso
 para crear bases, y repetir pytest. La suite crea y elimina sus propias bases
@@ -92,9 +100,6 @@ o de confirmación interrumpe el proceso y puede dejar lotes previos confirmados
 La corrección se aplica a las nuevas importaciones. Para revisar importaciones
 parciales anteriores, comparar el archivo de origen con los registros actuales
 antes de reimportar los faltantes.
-
-El [diagrama propuesto para la Fase 1](docs/modelo-departamental.md) está
-pendiente de aprobación. La revisión inicial mantiene el esquema v6.
 
 ## 🗂️ Estructura
 

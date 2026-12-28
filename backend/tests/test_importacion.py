@@ -149,3 +149,29 @@ def test_csv_parcial_conserva_historial_y_proyeccion_sala(client, auth_admin, au
     sala = client.get("/api/sala-situacional/personal", params={"busqueda": "80"}, headers=auth_sala)
     assert sala.status_code == 200
     assert {p["cedula"]: p["nombres"] for p in sala.json()} == {"801": "ACTUALIZADA", "803": "POSTERIOR"}
+
+
+def test_importar_identidad_sin_permiso_de_edicion_conserva_original(db, importar):
+    from app.models.models import PermisoPersonal
+
+    persona = Personal(cedula="999", nombres="Original", permisos=[PermisoPersonal(puede_editar=False)])
+    db.add(persona)
+    db.commit()
+    log = importar("PERSONAL", {"cedula": "999", "nombres": "Otro"}, {"cedula": "888", "nombres": "Nueva"})
+    assert (log.estado, log.actualizados, log.insertados, log.errores) == ("PARCIAL", 0, 1, 1)
+    assert db.query(Personal).filter_by(cedula="999").one().nombres == "Original"
+    assert db.query(Personal).filter_by(cedula="888").one().permisos[0].puede_editar
+
+
+def test_alta_sin_acceso_no_duplica_ni_reasigna_identidad(db, importar, client, auth_admin):
+    from sqlalchemy import select
+
+    db.add(Personal(cedula="982", nombres="Reservada"))
+    db.commit()
+    log = importar("PERSONAL", {"cedula": "982", "nombres": "Otro"})
+    assert (log.estado, log.errores) == ("FALLIDO", 1)
+    r = client.post("/api/personal/", json={"cedula": "982", "nombres": "Otro"}, headers=auth_admin)
+    assert r.status_code == 409
+    assert db.query(Personal).filter_by(cedula="982").count() == 0
+    tabla = Personal.__table__
+    assert db.scalars(select(tabla.c.nombres).where(tabla.c.cedula == "982")).all() == ["Reservada"]

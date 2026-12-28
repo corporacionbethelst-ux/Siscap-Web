@@ -77,7 +77,7 @@ async def upload_archivo(
         f.write(contenido)
 
     # Detectar tipo automáticamente si no se especificó
-    tipo_detectado = tipo_sugerido
+    tipo_detectado: str | None = tipo_sugerido
     if not tipo_detectado:
         try:
             columnas, _, _ = parse_excel_file(str(ruta_destino), max_preview=0)

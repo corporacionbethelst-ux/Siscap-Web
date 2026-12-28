@@ -1,13 +1,35 @@
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
 
-from app.models.models import Turno, Usuario, Zona
+from app.models.models import AlcanceSala, Departamento, Turno, Usuario, Zona, id_departamento
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+
+def seed_departamentos(db: Session):
+    """Configuración inicial para create_all. No sobrescribir permisos configurados."""
+    iniciales = (
+        ("DPP", "Departamento de Protección y Prevención", "operativo", "activo", 1, "#2563EB"),
+        ("SS", "Departamento de Sala Situacional", "observacion", "activo", 2, "#059669"),
+        ("CENTRAL", "Departamento Central", "central", "proximamente", 3, "#075985"),
+    )
+    existentes = {d.codigo: d for d in db.query(Departamento)}
+    nuevo = "SS" not in existentes
+    for codigo, nombre, tipo, estado, orden, color in iniciales:
+        if codigo not in existentes:
+            depto = Departamento(codigo=codigo, nombre=nombre, tipo=tipo, estado=estado, orden=orden, color=color)
+            db.add(depto)
+            existentes[codigo] = depto
+    db.flush()
+    if nuevo:
+        db.add(AlcanceSala(sala_id=existentes["SS"].id, departamento_visible_id=existentes["DPP"].id))
+        db.flush()
+
 
 def seed_database(db: Session):
     """Carga datos iniciales si la BD está vacía."""
     try:
+        seed_departamentos(db)
         # 1. Turnos por defecto
         if db.query(Turno).count() == 0:
             turnos = [
@@ -50,6 +72,7 @@ def seed_database(db: Session):
             db.add(Usuario(
                 usuario="sala", password=pwd_context.hash("sala123"),
                 nombre_completo="Observador Sala Situacional", rol="OBSERVADOR_SALA",
+                departamento_id=id_departamento("SS"),
             ))
 
         # NUEVO: Zonas geográficas

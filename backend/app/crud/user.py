@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.core.security import get_password_hash
-from app.models.models import Usuario
+from app.models.models import Usuario, id_departamento
 from app.schemas.user import UsuarioCreate, UsuarioUpdate
 
 
@@ -18,6 +18,7 @@ def create_usuario(db: Session, usuario: UsuarioCreate):
         password=hashed_password,
         nombre_completo=usuario.nombre_completo,
         rol=usuario.rol,
+        departamento_id=id_departamento("SS" if usuario.rol == "OBSERVADOR_SALA" else "DPP"),
         estatus=usuario.estatus
     )
     db.add(db_usuario)
@@ -29,6 +30,8 @@ def update_usuario(db: Session, db_usuario: Usuario, usuario_data: UsuarioUpdate
     update_data = usuario_data.model_dump(exclude_unset=True)
     if "password" in update_data:
         update_data["password"] = get_password_hash(update_data["password"])
+    if update_data.get("rol"):
+        update_data["departamento_id"] = id_departamento("SS" if update_data["rol"] == "OBSERVADOR_SALA" else "DPP")
     for field, value in update_data.items():
         setattr(db_usuario, field, value)
     db.commit()

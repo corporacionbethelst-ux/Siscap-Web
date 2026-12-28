@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.models.models import Personal
+from app.models.models import PermisoPersonal, Personal
 from app.schemas.personal import PersonalCreate, PersonalUpdate
 
 
@@ -18,6 +18,7 @@ def get_personal_list(db: Session, skip: int = 0, limit: int = 50, search: str =
 
 def create_personal(db: Session, personal: PersonalCreate):
     db_personal = Personal(**personal.model_dump())
+    db_personal.permisos.append(PermisoPersonal(puede_editar=True))
     db.add(db_personal)
     db.commit()
     db.refresh(db_personal)

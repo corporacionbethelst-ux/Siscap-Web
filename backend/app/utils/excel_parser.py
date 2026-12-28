@@ -36,7 +36,7 @@ def parse_excel_file(file_path: str, max_preview: int = 10) -> tuple[list[str], 
 def _parse_csv(file_path: str, max_preview: int) -> tuple[list[str], list[dict], int]:
     """Parser específico para archivos CSV."""
     columnas = []
-    filas = []
+    filas: list[dict] = []
     total = 0
 
     # Detectar delimitador automáticamente
@@ -81,7 +81,7 @@ def _parse_excel(file_path: str, max_preview: int) -> tuple[list[str], list[dict
 
     columnas = [str(h).strip() if h else f"columna_{i}" for i, h in enumerate(encabezados_raw)]
 
-    filas = []
+    filas: list[dict] = []
     total = 0
 
     for row in filas_iter:
@@ -106,7 +106,7 @@ def _parse_excel(file_path: str, max_preview: int) -> tuple[list[str], list[dict
     return columnas, filas, total
 
 
-def detectar_tipo_por_columnas(columnas: list[str]) -> str:
+def detectar_tipo_por_columnas(columnas: list[str]) -> str | None:
     """
     Intenta detectar el tipo de importación basándose en los nombres de columnas.
     Retorna el código del tipo o None si no puede detectar.

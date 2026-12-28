@@ -23,6 +23,7 @@ def registrar_movimiento_personal(db: Session, sesion: Sesion, cedula: str, tipo
     ahora = datetime.now()
     movimiento = MovimientoPersonal(
         sesion_id=sesion.id,
+        departamento_id=sesion.departamento_id,
         fecha=ahora.date(),
         hora=ahora.strftime("%H:%M:%S"),
         cedula=persona.cedula,
@@ -77,6 +78,7 @@ def registrar_movimiento_material(db: Session, sesion: Sesion, data):
     ahora = datetime.now()
     movimiento = MovimientoMaterial(
         sesion_id=sesion.id,
+        departamento_id=sesion.departamento_id,
         fecha=ahora.date(),
         hora=ahora.strftime("%H:%M:%S"),
         cedula_conductor=data.cedula_conductor or None,

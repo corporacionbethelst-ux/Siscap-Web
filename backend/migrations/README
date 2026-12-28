@@ -13,7 +13,9 @@ Antes del primer arranque de la API, ejecutar
 
 La revisión 0001_siscap_v6 reproduce las 18 tablas del modelo v6, sus claves
 e índices. Los datos iniciales siguen a cargo del arranque de la aplicación.
-El arranque actual conserva create_all y no ejecuta migraciones automáticamente.
+PostgreSQL requiere que la versión de Alembic coincida con el código al
+arrancar. La API no ejecuta cambios de esquema al iniciarse. SQLite permanece
+disponible para las pruebas en memoria.
 
 Base v6 existente sin versión
 -----------------------------
@@ -38,8 +40,43 @@ Base v6 existente sin versión
    y contar con respaldo recuperable. No ejecutar upgrade desde cero sobre
    tablas existentes ni usar stamp head para omitir cambios pendientes.
 
+Actualización desde 0001_siscap_v6
+----------------------------------
+Usar una ventana de mantenimiento sin escrituras, con copia verificada. Si
+la base ya está en 0001_siscap_v6 no aplicar stamp. Ejecutar primero en una
+restauración aislada y medir bloqueos y duración antes de planificar el cambio.
+
+    alembic current
+    alembic upgrade 0002_departamentos
+    alembic check
+
+0002 asigna la operación y los permisos históricos de los tres maestros
+globales a DPP, asigna los observadores a SS y mantiene CENTRAL en espera.
+La migración usa una transacción de PostgreSQL. Si hay nombres ambiguos,
+sesiones sin punto identificable, activos duplicados o movimientos sin sesión,
+se interrumpe y se conserva la revisión anterior. Estas consultas permiten
+localizar los puntos afectados sin modificar datos.
+
+    SELECT upper(trim(nombre)), count(*) FROM puntos_control
+    GROUP BY 1 HAVING count(*) > 1;
+
+    SELECT s.id, count(p.id) FROM sesiones s LEFT JOIN puntos_control p
+      ON upper(trim(p.nombre)) = upper(trim(s.punto_control))
+    GROUP BY s.id HAVING count(p.id) <> 1;
+
+Conciliar con el responsable del historial antes de repetir la migración.
+Verificar los totales de movimientos por sesión, usuarios, zonas, puntos,
+eventos y asignaciones de personal, visitantes y vehículos antes de reabrir.
+
 Reversión
 ---------
+Ensayar alembic downgrade 0001_siscap_v6 antes de habilitar operaciones en
+otras áreas. Conserva las filas v6, pero elimina los metadatos nuevos de
+permisos, actor y alcance. No revertir sin guardar esos datos. La revisión
+bloquea la reversión si detecta departamentos extra, operaciones ajenas o
+permisos de identidad que v6 no podría respetar. Usar el respaldo y conciliar
+las escrituras posteriores si el esquema anterior ya no representa los datos.
+
 El downgrade de la primera revisión elimina todas las tablas de negocio.
 Reservar alembic downgrade base para bases desechables. Ante una adopción
 fallida, volver al respaldo verificado. Si únicamente se ejecutó stamp,
@@ -53,5 +90,4 @@ generar con alembic revision --autogenerate -m "descripción" y revisar a mano
 upgrade, downgrade y transformación de datos. No editar revisiones publicadas.
 Probar instalación limpia, avance desde la versión anterior con datos,
 reversión en copia aislada y alembic check. Incluir las instrucciones de
-despliegue y recuperación en el mismo PR. No habilitar SISCAP_TEST_DROP_UQ
-fuera de las pruebas SQLite.
+despliegue y recuperación en el mismo PR.

@@ -201,7 +201,7 @@ def liberar_punto_control(
 
     # Resolver la sesión ACTIVA del punto (regla: una sola sesión activa por punto)
     sesion_activa = db.query(Sesion).filter(
-        Sesion.punto_control == punto.nombre,
+        Sesion.punto_control_id == punto.id,
         Sesion.estado == "ACTIVA"
     ).first()
 

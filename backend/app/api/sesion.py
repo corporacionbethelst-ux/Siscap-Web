@@ -8,7 +8,7 @@ from app.core.security import (  # noqa: F401 (oauth2_scheme se importa para el 
 )
 from app.crud import sesion as crud_sesion
 from app.db.session import get_db
-from app.models.models import Evento, Sesion, Usuario
+from app.models.models import Evento, EventoDepartamento, Sesion, Usuario
 from app.schemas.sesion import (
     AperturaSesionRequest,
     CierreSesionRequest,
@@ -22,14 +22,18 @@ from app.schemas.sesion import (
 router = APIRouter(prefix="/api/sesion", tags=["Sesión y Turnos"])
 
 
-def _registrar_evento(db: Session, sesion_id: int, usuario: str, tipo: str,
-                      accion: str, detalle: str = None):
+def _registrar_evento(db: Session, sesion: Sesion, usuario: Usuario, tipo: str,
+                      accion: str, detalle: str, razon: str | None):
     """Registra un evento de auditoría vinculado a la sesión."""
     from datetime import datetime
     ahora = datetime.now()
     db.add(Evento(
-        sesion_id=sesion_id,
-        usuario=usuario,
+        sesion_id=sesion.id,
+        usuario=usuario.usuario,
+        actor_id=usuario.id,
+        razon=razon,
+        instante=ahora,
+        departamentos=[EventoDepartamento(departamento_id=sesion.departamento_id)],
         tipo_evento=tipo,
         accion=accion,
         detalle=detalle,
@@ -125,10 +129,10 @@ def cerrar_sesion(
     sesion.hora_fin = datetime.now()
 
     _registrar_evento(
-        db, sesion.id, current_user.usuario, "SESION",
+        db, sesion, current_user, "SESION",
         "CIERRE_SESION",
         f"Punto: {sesion.punto_control} | Turno: {sesion.turno_nombre}"
-        + (f" | Razón: {data.razon}" if data.razon else "")
+        + (f" | Razón: {data.razon}" if data.razon else ""), data.razon,
     )
     db.commit()
     db.refresh(sesion)
@@ -178,10 +182,10 @@ def liberar_punto(
     sesion.hora_fin = datetime.now()
 
     _registrar_evento(
-        db, sesion.id, current_user.usuario, "SEGURIDAD",
+        db, sesion, current_user, "SEGURIDAD",
         "LIBERACION_PUNTO",
         f"Punto liberado: {sesion.punto_control} | Ocupaba: {sesion.usuario_nombre} "
-        f"| Razón: {data.razon.strip()}"
+        f"| Razón: {data.razon.strip()}", data.razon.strip(),
     )
     db.commit()
     db.refresh(sesion)

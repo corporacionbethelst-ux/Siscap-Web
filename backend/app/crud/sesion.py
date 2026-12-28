@@ -1,11 +1,10 @@
-import os
 from datetime import date, datetime
 
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models.models import Evento, Personal, Sesion, Turno
+from app.models.models import Evento, EventoDepartamento, Personal, PuntoControl, Sesion, Turno, id_departamento
 from app.utils.turnos import calcular_rango_turno
 
 
@@ -34,18 +33,19 @@ def obtener_semana_actual():
 
 
 def crear_sesion(db: Session, usuario_id: int, usuario_nombre: str, data, forzar: bool = False,
-                 razon_forzado: str = None):
+                 razon_forzado: str | None = None):
     """Crea una nueva sesión validando que el PUNTO DE CONTROL no esté en uso."""
 
-    # VALIDACIÓN CRÍTICA: Verificar que el PUNTO DE CONTROL no esté ocupado.
-    # Nota de aislamiento (regla #1): se consulta por NOMBRE normalizado
-    # (upper/strip) para que 'Macagua' y 'MACAGUA' referencien el mismo punto
-    # físico; en PostgreSQL existe además el índice único parcial
-    # uq_sesion_activa_por_punto como red de seguridad a nivel de BD.
     nombre_punto = (data.punto_control or "").strip().upper()
+    puntos = db.query(PuntoControl).filter(
+        PuntoControl.departamento_id == id_departamento(),
+        func.upper(func.trim(PuntoControl.nombre)) == nombre_punto,
+    ).limit(2).all()
+    if len(puntos) != 1:
+        raise ValueError("El punto de control no existe o su nombre es ambiguo")
+    punto = puntos[0]
     sesion_punto_ocupado = db.query(Sesion).filter(
-        func.upper(func.trim(Sesion.punto_control)) == nombre_punto,
-        Sesion.estado == "ACTIVA"
+        Sesion.punto_control_id == punto.id, Sesion.estado == "ACTIVA"
     ).first()
 
     if sesion_punto_ocupado and not forzar:
@@ -64,6 +64,9 @@ def crear_sesion(db: Session, usuario_id: int, usuario_nombre: str, data, forzar
         db.add(Evento(
             sesion_id=sesion_punto_ocupado.id,
             usuario=usuario_nombre,
+            actor_id=usuario_id,
+            razon=razon_forzado,
+            departamentos=[EventoDepartamento(departamento_id=punto.departamento_id)],
             tipo_evento="SEGURIDAD",
             accion="APERTURA_FORZADA",
             detalle=(
@@ -78,22 +81,6 @@ def crear_sesion(db: Session, usuario_id: int, usuario_nombre: str, data, forzar
         # único parcial uq_sesion_activa_por_punto exige que no exista otra
         # fila ACTIVA para el mismo punto al momento de insertar.
         db.flush()
-
-    # Compatibilidad del entorno de pruebas (SQLite): el modelo declara
-    # uq_sesion_activa_por_punto como UNIQUE con WHERE parcial (solo estado
-    # 'ACTIVA'), pero SQLite ignora la cláusula WHERE y crea un índice UNIQUE
-    # TOTAL sobre punto_control, lo cual es incompatible incluso con dos
-    # sesiones históricas cerradas del mismo punto. En los tests (flag
-    # SISCAP_TEST_DROP_UQ=1) se elimina ese índice tras create_all; en
-    # producción (PostgreSQL) la restricción parcial sigue intacta y es la
-    # red de seguridad anti-race real.
-    if os.environ.get("SISCAP_TEST_DROP_UQ") == "1":
-        from sqlalchemy import text as _text
-        db.execute(_text("DROP INDEX IF EXISTS uq_sesion_activa_por_punto"))
-        # Idempotencia: tras el primer DROP, las aperturas siguientes del mismo
-        # test/session no deben volver a tropezar con la unicidad TOTAL que
-        # SQLite crea cuando ignora la cláusula WHERE parcial del índice.
-        sesion_punto_ocupado = None
 
     # Buscar turno
     turno = db.query(Turno).filter(Turno.codigo == data.turno_codigo).first()
@@ -120,6 +107,8 @@ def crear_sesion(db: Session, usuario_id: int, usuario_nombre: str, data, forzar
         usuario_nombre=usuario_nombre,
         zona=(data.zona or "").strip().upper(),
         punto_control=nombre_punto,
+        punto_control_id=punto.id,
+        departamento_id=punto.departamento_id,
         grupo_trabajo=data.grupo_trabajo,
         turno_codigo=data.turno_codigo,
         turno_nombre=turno_nombre,

@@ -1,15 +1,19 @@
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Column,
     Date,
     DateTime,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
     String,
     Text,
+    UniqueConstraint,
     func,
+    select,
     text,
 )
 from sqlalchemy.orm import relationship
@@ -17,10 +21,46 @@ from sqlalchemy.orm import relationship
 from app.db.session import Base
 
 
+class Departamento(Base):
+    __tablename__ = "departamentos"
+
+    id = Column(Integer, primary_key=True)
+    codigo = Column(String(30), nullable=False, unique=True)
+    nombre = Column(String(150), nullable=False)
+    descripcion = Column(Text)
+    color = Column(String(30))
+    estado = Column(String(20), nullable=False, default="inactivo")
+    orden = Column(Integer, nullable=False, default=0)
+    tipo = Column(String(20), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint("estado IN ('activo','proximamente','inactivo')", name="ck_departamento_estado"),
+        CheckConstraint("tipo IN ('operativo','observacion','central')", name="ck_departamento_tipo"),
+    )
+
+
+class AlcanceSala(Base):
+    __tablename__ = "alcances_sala"
+
+    sala_id = Column(Integer, ForeignKey("departamentos.id"), primary_key=True)
+    departamento_visible_id = Column(Integer, ForeignKey("departamentos.id"), primary_key=True)
+
+
+def id_departamento(codigo="DPP"):
+    """Identificar por código estable, incluso en bases con secuencias distintas."""
+    return select(Departamento.id).where(Departamento.codigo == codigo).scalar_subquery()
+
+
+class RegistroDPP:
+    """Escrituras heredadas de v6. El ámbito de una sesión se propaga explícitamente."""
+
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=False, default=id_departamento())
+
+
 # ============================================================
 # USUARIOS Y AUTENTICACIÓN
 # ============================================================
-class Usuario(Base):
+class Usuario(RegistroDPP, Base):
     __tablename__ = "usuarios"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -37,12 +77,19 @@ class Usuario(Base):
 # ============================================================
 # CATÁLOGOS MAESTROS
 # ============================================================
-class PuntoControl(Base):
+class PuntoControl(RegistroDPP, Base):
     __tablename__ = "puntos_control"
+    __table_args__ = (
+        UniqueConstraint("departamento_id", "nombre", name="uq_puntos_control_departamento_nombre"),
+        UniqueConstraint("departamento_id", "id", name="uq_puntos_control_departamento_id"),
+        ForeignKeyConstraint(
+            ["departamento_id", "zona_id"], ["zonas.departamento_id", "zonas.id"], name="fk_punto_zona"
+        ),
+    )
     id = Column(Integer, primary_key=True, index=True)
-    nombre = Column(String(100), unique=True, nullable=False)
+    nombre = Column(String(100), nullable=False)
     estatus = Column(String(20), default="ACTIVO")
-    zona_id = Column(Integer, ForeignKey("zonas.id"), nullable=True)  # ← NUEVO
+    zona_id = Column(Integer, nullable=True)
 
     zona = relationship("Zona", back_populates="puntos_control")  # ← NUEVO
 
@@ -97,8 +144,16 @@ class Turno(Base):
 # ============================================================
 # PERSONAL, VEHÍCULOS Y VISITANTES
 # ============================================================
+class PermisoPersonal(Base):
+    __tablename__ = "permisos_personal"
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), primary_key=True, default=id_departamento())
+    identidad_id = Column(Integer, ForeignKey("personal.id"), primary_key=True)
+    puede_editar = Column(Boolean, nullable=False, default=False)
+
+
 class Personal(Base):
     __tablename__ = "personal"
+    permisos = relationship("PermisoPersonal")
     id = Column(Integer, primary_key=True, index=True)
     cedula = Column(String(30), unique=True, nullable=False, index=True)  # Aumentado a 30
     nombres = Column(String(255), nullable=False)                          # Aumentado a 255
@@ -109,8 +164,16 @@ class Personal(Base):
     fecha_registro = Column(DateTime, default=func.now())
 
 
+class PermisoVehiculo(Base):
+    __tablename__ = "permisos_vehiculos"
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), primary_key=True, default=id_departamento())
+    identidad_id = Column(Integer, ForeignKey("vehiculos.id"), primary_key=True)
+    puede_editar = Column(Boolean, nullable=False, default=False)
+
+
 class Vehiculo(Base):
     __tablename__ = "vehiculos"
+    permisos = relationship("PermisoVehiculo")
     id = Column(Integer, primary_key=True, index=True)
     placa = Column(String(20), unique=True, nullable=False, index=True)
     modelo = Column(String(50))
@@ -123,8 +186,16 @@ class Vehiculo(Base):
     observacion = Column(Text)
 
 
+class PermisoVisitante(Base):
+    __tablename__ = "permisos_visitantes"
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), primary_key=True, default=id_departamento())
+    identidad_id = Column(Integer, ForeignKey("visitantes.id"), primary_key=True)
+    puede_editar = Column(Boolean, nullable=False, default=False)
+
+
 class Visitante(Base):
     __tablename__ = "visitantes"
+    permisos = relationship("PermisoVisitante")
     id = Column(Integer, primary_key=True, index=True)
     cedula = Column(String(20), unique=True, nullable=False, index=True)
     nombres = Column(String(200), nullable=False)
@@ -141,6 +212,8 @@ class Visitante(Base):
 class Sesion(Base):
     __tablename__ = "sesiones"
     id = Column(Integer, primary_key=True, index=True)
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=False)
+    punto_control_id = Column(Integer, nullable=False)
     usuario_id = Column(Integer, ForeignKey("usuarios.id"))
     usuario_nombre = Column(String(150))
     zona = Column(String(100))  # ← NUEVO: Zona geográfica
@@ -168,16 +241,16 @@ class Sesion(Base):
     movimientos_visitantes = relationship("MovimientoVisitante", back_populates="sesion")
 
     __table_args__ = (
-        # INTEGRIDAD (regla de negocio #2 — bloqueo exclusivo):
-        # Garantiza a nivel de BD que un punto de control tenga como máximo
-        # UNA sesión ACTIVA, incluso ante aperturas concurrentes (race entre
-        # workers Gunicorn). El check-then-insert de crud.sesion.crear_sesion
-        # queda respaldado por este índice único parcial (PostgreSQL).
+        UniqueConstraint("departamento_id", "id", name="uq_sesiones_departamento_id"),
+        ForeignKeyConstraint(
+            ["departamento_id", "punto_control_id"],
+            ["puntos_control.departamento_id", "puntos_control.id"],
+            name="fk_sesion_punto",
+        ),
+        Index("idx_sesiones_departamento_fecha", "departamento_id", "hora_inicio"),
         Index(
-            "uq_sesion_activa_por_punto",
-            "punto_control",
-            unique=True,
-            postgresql_where=text("estado = 'ACTIVA'"),
+            "uq_sesion_activa_por_punto", "punto_control_id", unique=True,
+            postgresql_where=text("estado = 'ACTIVA'"), sqlite_where=text("estado = 'ACTIVA'"),
         ),
         # RENDIMIENTO (M-1): bloqueo exclusivo por punto → consulta
         # WHERE punto_control = ? AND estado = 'ACTIVA' en cada apertura/liberación.
@@ -195,6 +268,10 @@ class Evento(Base):
     __tablename__ = "eventos"
     id = Column(Integer, primary_key=True, index=True)
     sesion_id = Column(Integer, ForeignKey("sesiones.id"))
+    departamentos = relationship("EventoDepartamento")
+    actor_id = Column(Integer, ForeignKey("usuarios.id"))
+    razon = Column(Text)
+    instante = Column(DateTime, default=func.now())
     usuario = Column(String(50))
     tipo_evento = Column(String(50), nullable=False)
     accion = Column(String(100), nullable=False)
@@ -213,10 +290,28 @@ class Evento(Base):
 # ============================================================
 # MOVIMIENTOS
 # ============================================================
+class EventoDepartamento(Base):
+    __tablename__ = "eventos_departamentos"
+
+    evento_id = Column(Integer, ForeignKey("eventos.id"), primary_key=True)
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), primary_key=True)
+
+
+def _ambito_movimiento(tabla):
+    return (
+        ForeignKeyConstraint(
+            ["departamento_id", "sesion_id"], ["sesiones.departamento_id", "sesiones.id"],
+            name=f"fk_{tabla}_sesion",
+        ),
+        Index(f"idx_{tabla}_departamento_fecha", "departamento_id", "fecha"),
+    )
+
+
 class MovimientoPersonal(Base):
     __tablename__ = "movimientos_personal"
     id = Column(Integer, primary_key=True, index=True)
-    sesion_id = Column(Integer, ForeignKey("sesiones.id"))
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=False)
+    sesion_id = Column(Integer, nullable=False)
     fecha = Column(Date, nullable=False, index=True)
     hora = Column(String(8), nullable=False)
     cedula = Column(String(20), nullable=False, index=True)
@@ -232,6 +327,7 @@ class MovimientoPersonal(Base):
     sesion = relationship("Sesion", back_populates="movimientos_personal")
 
     __table_args__ = (
+        *_ambito_movimiento("movimientos_personal"),
         Index("idx_mov_per_turno_fecha", "turno_codigo", "fecha"),
     )
 
@@ -239,7 +335,8 @@ class MovimientoPersonal(Base):
 class MovimientoMaterial(Base):
     __tablename__ = "movimientos_materiales"
     id = Column(Integer, primary_key=True, index=True)
-    sesion_id = Column(Integer, ForeignKey("sesiones.id"))
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=False)
+    sesion_id = Column(Integer, nullable=False)
     fecha = Column(Date, nullable=False, index=True)
     hora = Column(String(8), nullable=False)
     cedula_conductor = Column(String(20))
@@ -259,6 +356,7 @@ class MovimientoMaterial(Base):
     sesion = relationship("Sesion", back_populates="movimientos_materiales")
 
     __table_args__ = (
+        *_ambito_movimiento("movimientos_materiales"),
         # RENDIMIENTO (M-1): aislamiento por punto_control + filtros de reporte.
         Index("idx_mov_mat_punto_fecha", "punto_control", "fecha"),
         Index("idx_mov_mat_turno_fecha", "turno_codigo", "fecha"),
@@ -268,7 +366,8 @@ class MovimientoMaterial(Base):
 class MovimientoVisitante(Base):
     __tablename__ = "movimientos_visitantes"
     id = Column(Integer, primary_key=True, index=True)
-    sesion_id = Column(Integer, ForeignKey("sesiones.id"))
+    departamento_id = Column(Integer, ForeignKey("departamentos.id"), nullable=False)
+    sesion_id = Column(Integer, nullable=False)
     fecha = Column(Date, nullable=False, index=True)
     hora = Column(String(8), nullable=False)
     cedula = Column(String(20), nullable=False, index=True)
@@ -290,6 +389,7 @@ class MovimientoVisitante(Base):
     sesion = relationship("Sesion", back_populates="movimientos_visitantes")
 
     __table_args__ = (
+        *_ambito_movimiento("movimientos_visitantes"),
         # RENDIMIENTO (M-1): aislamiento por punto_control + filtros de reporte.
         Index("idx_mov_vis_punto_fecha", "punto_control", "fecha"),
         Index("idx_mov_vis_turno_fecha", "turno_codigo", "fecha"),
@@ -298,12 +398,16 @@ class MovimientoVisitante(Base):
 # ============================================================
 # ZONAS GEOGRÁFICAS
 # ============================================================
-class Zona(Base):
+class Zona(RegistroDPP, Base):
     """Zona geográfica donde opera el sistema (Macagua, Tocoma, etc.)"""
     __tablename__ = "zonas"
 
+    __table_args__ = (
+        UniqueConstraint("departamento_id", "nombre", name="uq_zonas_departamento_nombre"),
+        UniqueConstraint("departamento_id", "id", name="uq_zonas_departamento_id"),
+    )
     id = Column(Integer, primary_key=True, index=True)
-    nombre = Column(String(100), unique=True, nullable=False)
+    nombre = Column(String(100), nullable=False)
     descripcion = Column(String(255))
     estatus = Column(String(20), default="ACTIVO")
     fecha_registro = Column(DateTime, default=func.now())
@@ -314,7 +418,7 @@ class Zona(Base):
 # ============================================================
 # IMPORTACIÓN MASIVA - LOG DE AUDITORÍA
 # ============================================================
-class ImportacionLog(Base):
+class ImportacionLog(RegistroDPP, Base):
     """Registro de auditoría de cada importación masiva realizada."""
     __tablename__ = "importacion_logs"
 

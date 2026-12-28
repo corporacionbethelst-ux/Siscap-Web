@@ -13,18 +13,20 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.core.security import get_password_hash
-from app.db.session import Base, get_db
+from app.core.seed import seed_departamentos
+from app.db.session import Base, SessionLocal, get_db
 from app.main import app as fastapi_app
 from app.models.models import (
+    PermisoPersonal,
     Personal,
     PuntoControl,
     Turno,
     Usuario,
     Zona,
+    id_departamento,
 )
 from tests.postgres import alembic, postgres_temporal
 
@@ -33,15 +35,14 @@ from tests.postgres import alembic, postgres_temporal
 @pytest.fixture(scope="session")
 def motor():
     if os.environ.get("TEST_POSTGRES_URL"):
-        os.environ.pop("SISCAP_TEST_DROP_UQ", None)
         with postgres_temporal() as engine:
             alembic(engine, "upgrade", "head")
             yield engine
         return
 
-    # SQLite convierte el índice parcial de PostgreSQL en unicidad total.
-    os.environ["SISCAP_TEST_DROP_UQ"] = "1"
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    with engine.connect() as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys = ON")
     Base.metadata.create_all(engine)
     yield engine
     engine.dispose()
@@ -49,7 +50,7 @@ def motor():
 
 @pytest.fixture()
 def db(motor):
-    with sessionmaker(autoflush=False, bind=motor)() as session:
+    with SessionLocal(bind=motor) as session:
         yield session
 
 
@@ -108,6 +109,7 @@ def seed(db, claves):
         db.execute(tabla.delete())
     db.commit()
 
+    seed_departamentos(db)
     # Turnos (mismos códigos del seed real)
     db.add_all([
         Turno(codigo="D", nombre="DIURNO (7AM-3PM)", hora_inicio="07:00",
@@ -131,11 +133,14 @@ def seed(db, claves):
 
     # Personal maestro (supervisor y centralista exigidos en apertura)
     db.add_all([
-        Personal(cedula="V-10.000.001", nombres="PEDRO SUPERVISOR", empresa="CVG",
+        Personal(permisos=[PermisoPersonal(puede_editar=True)],
+                 cedula="V-10.000.001", nombres="PEDRO SUPERVISOR", empresa="CVG",
                  gerencia="SEGURIDAD", tipo="INTERNO", estatus="ACTIVO"),
-        Personal(cedula="V-10.000.002", nombres="MARIA CENTRALISTA", empresa="CVG",
+        Personal(permisos=[PermisoPersonal(puede_editar=True)],
+                 cedula="V-10.000.002", nombres="MARIA CENTRALISTA", empresa="CVG",
                  gerencia="OPERACIONES", tipo="INTERNO", estatus="ACTIVO"),
-        Personal(cedula="V-10.000.003", nombres="LUIS TRABAJADOR", empresa="CVG",
+        Personal(permisos=[PermisoPersonal(puede_editar=True)],
+                 cedula="V-10.000.003", nombres="LUIS TRABAJADOR", empresa="CVG",
                  gerencia="MANTENIMIENTO", tipo="INTERNO", estatus="ACTIVO"),
     ])
 
@@ -146,7 +151,8 @@ def seed(db, claves):
         Usuario(usuario="operador_test", password=claves["OPERADOR"],
                 nombre_completo="Operador Test", rol="OPERADOR", estatus="ACTIVO"),
         Usuario(usuario="sala_test", password=claves["OBSERVADOR_SALA"],
-                nombre_completo="Observador Sala", rol="OBSERVADOR_SALA", estatus="ACTIVO"),
+                nombre_completo="Observador Sala", departamento_id=id_departamento("SS"),
+                rol="OBSERVADOR_SALA", estatus="ACTIVO"),
     ])
     db.commit()
     yield
