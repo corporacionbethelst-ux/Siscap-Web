@@ -10,6 +10,16 @@ jobs:
   backend:
     name: Backend (lint + mypy + pytest)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_PASSWORD: siscap-ci-${{ github.run_id }}
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 3s --health-retries 10
     defaults:
       run:
         working-directory: backend
@@ -26,12 +36,14 @@ jobs:
         run: pip install -r requirements.txt -r requirements-dev.txt ruff==0.17.3 mypy==1.8.0
 
       - name: Ruff (lint)
-        run: ruff check app tests
+        run: ruff check app tests migrations/versions
 
       - name: Mypy (type-check, modo tolerante)
         run: mypy app --ignore-missing-imports --follow-imports=skip || echo "::warning::mypy reporta errores — no bloquea el build aún"
 
-      - name: Pytest (RBAC + reglas de negocio + smoke rutas)
+      - name: Pytest (PostgreSQL 15, migraciones, DPP y Sala)
+        env:
+          TEST_POSTGRES_URL: postgresql://postgres:siscap-ci-${{ github.run_id }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
         run: python -m pytest tests -q
 
   frontend:
