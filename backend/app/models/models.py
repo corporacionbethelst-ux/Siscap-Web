@@ -71,6 +71,7 @@ class Usuario(RegistroDPP, Base):
     estatus = Column(String(20), default="ACTIVO")
     fecha_creacion = Column(DateTime, default=func.now())
 
+    departamento = relationship("Departamento")
     sesiones = relationship("Sesion", back_populates="usuario")
 
 

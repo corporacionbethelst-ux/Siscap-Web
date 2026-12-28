@@ -1,3 +1,4 @@
+import { useRutaOperativa } from '../config/departamentos';
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ import {
 
 export default function Historial() {
   const navigate = useNavigate();
+  const base = useRutaOperativa();
   const hoy = new Date().toISOString().split('T')[0];
 
   const [filtros, setFiltros] = useState<HistorialFiltros>({
@@ -152,7 +154,7 @@ export default function Historial() {
   return (
     <div className="p-6 max-w-7xl mx-auto">
       <button
-        onClick={() => navigate('/dept/proteccion-prevencion/dashboard')}
+        onClick={() => navigate(`${base}/dashboard`)}
         className="flex items-center gap-2 text-slate-600 hover:text-slate-900 mb-4 font-medium transition-colors"
       >
         <ArrowLeft className="w-5 h-5" />

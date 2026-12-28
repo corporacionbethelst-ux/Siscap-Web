@@ -1,3 +1,4 @@
+import { useRutaOperativa } from '../config/departamentos';
 import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -11,6 +12,7 @@ type TabType = 'personal' | 'vehiculos' | 'visitantes';
 
 export default function ConsultaDatos() {
   const navigate = useNavigate();
+  const base = useRutaOperativa();
   const [activeTab, setActiveTab] = useState<TabType>('personal');
 
   // Cargar datos
@@ -33,7 +35,7 @@ export default function ConsultaDatos() {
     <div className="p-6 max-w-7xl mx-auto">
       {/* Botón Volver */}
       <button
-        onClick={() => navigate('/dept/proteccion-prevencion/dashboard')}
+        onClick={() => navigate(`${base}/dashboard`)}
         className="flex items-center gap-2 text-slate-600 hover:text-slate-900 mb-4 font-medium transition-colors"
       >
         <ArrowLeft className="w-5 h-5" />

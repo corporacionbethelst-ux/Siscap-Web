@@ -47,7 +47,7 @@ jobs:
         run: python -m pytest tests -q
 
   frontend:
-    name: Frontend (tsc strict + build)
+    name: Frontend (tsc strict + Vitest + build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -66,6 +66,9 @@ jobs:
 
       - name: Type-check estricto
         run: npx tsc --noEmit
+
+      - name: Pruebas de interfaz y permisos
+        run: npm test
 
       - name: Build de producción
         run: npm run build

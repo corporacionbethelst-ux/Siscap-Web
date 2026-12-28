@@ -1,3 +1,4 @@
+import { useRutaOperativa } from '../config/departamentos';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +13,7 @@ import {
 
 export default function Visitantes() {
   const navigate = useNavigate();
+  const base = useRutaOperativa();
   const { sesionActiva } = useAuthStore();
   const queryClient = useQueryClient();
 
@@ -37,9 +39,9 @@ export default function Visitantes() {
   useEffect(() => {
     if (!sesionActiva) {
       toast.error('Debe abrir un turno primero');
-      navigate('/dept/proteccion-prevencion');
+      navigate(base);
     }
-  }, [sesionActiva, navigate]);
+  }, [sesionActiva, navigate, base]);
 
   // Cargar catálogos
   const { data: tipos = [] } = useQuery({
@@ -165,7 +167,7 @@ export default function Visitantes() {
     <div className="p-6 max-w-7xl mx-auto">
       {/* Botón Volver */}
       <button
-        onClick={() => navigate('/dept/proteccion-prevencion/dashboard')}
+        onClick={() => navigate(`${base}/dashboard`)}
         className="flex items-center gap-2 text-slate-600 hover:text-slate-900 mb-4 font-medium transition-colors"
       >
         <ArrowLeft className="w-5 h-5" />

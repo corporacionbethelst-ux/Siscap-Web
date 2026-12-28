@@ -1,3 +1,4 @@
+import { inicio, permite, modulos } from '../config/departamentos';
 import { useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -10,25 +11,16 @@ export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
 
+  const next = new URLSearchParams(location.search).get('next') ?? '';
+  const modulo = modulos.find(m => next === m.ruta || next.startsWith(m.ruta + '/'));
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await login(username, password);
-      // Volver al destino solicitado (p. ej. /dept/proteccion-prevencion
-      // cuando el usuario hizo clic en "Ingresar al módulo" desde la Landing).
-      // El destino puede venir de ProtectedRoute (location.state.from) o del
-      // propio formulario de login (query param ?next=/dept/... para evitar
-      // perder el destino si React Router normaliza/remueve location.state).
-      const params = new URLSearchParams(location.search);
-      const next = params.get('next');
-      const from = (location.state as { from?: string } | null)?.from || next;
-      const destinoValido = from && from.startsWith('/dept/') && from !== '/login';
-      // Redirigir SIEMPRE al departamento solicitado desde la Landing.
-      // ANTES se caía en /dept/proteccion-prevencion por defecto, lo que hacía
-      // que un OPERADOR que pidió Sala Situacional fuera devuelto al portal.
-      navigate(destinoValido ? from : '/dept/proteccion-prevencion');
-    } catch (error) {
-      // El error ya se maneja con toast en el store
+      const user = await login(username, password);
+      const permitido = /^\/dept\/[a-z0-9/-]+$/.test(next) && permite(user, next);
+      navigate(permitido ? next : inicio(user), {replace:true});
+    } catch {
+      // El store ya muestra el motivo del error.
     }
   };
 
@@ -56,7 +48,7 @@ export default function Login() {
           </div>
           <h1 className="text-2xl font-bold text-white">SISCAP Web</h1>
           <p className="text-slate-400 text-sm mt-1">
-            Unidad de Seguridad Integral · Protección y Prevención
+            {modulo?.nombre ?? 'Unidad de Seguridad Integral'}
           </p>
         </div>
 
@@ -74,7 +66,7 @@ export default function Login() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                  placeholder="admin u operador"
+                  placeholder="Nombre de usuario" autoComplete="username"
                   required
                 />
               </div>
@@ -87,7 +79,7 @@ export default function Login() {
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
                 <input
-                  type="password"
+                  type="password" autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
