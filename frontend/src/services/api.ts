@@ -19,10 +19,11 @@ api.interceptors.request.use((config) => {
 });
 
 // Función de Login
-export const login = async (username: string, password: string) => {
+export const login = async (username: string, password: string, nueva?: string) => {
   const params = new URLSearchParams();
   params.append('username', username);
   params.append('password', password);
+  if (nueva) params.append('nueva_clave', nueva);
 
   const response = await api.post('/api/auth/login', params, {
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },

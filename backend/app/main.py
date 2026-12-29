@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -10,6 +13,7 @@ from app.api import (
     auth,
     consolidacion,
     consulta,
+    cuentas,
     dashboard,
     departamentos,
     historial,
@@ -52,8 +56,18 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.exception_handler(RequestValidationError)
+async def errores_de_formulario(request, exc):
+    # El error estándar de Pydantic puede repetir el cuerpo completo, incluso las claves.
+    if request.url.path.startswith(("/api/cuentas", "/api/admin/usuarios", "/api/auth/login")):
+        return JSONResponse(status_code=422, content={"detail": "Revise los campos obligatorios de la cuenta."})
+    return await request_validation_exception_handler(request, exc)
+
+
 # Registrar los routers de la API
 app.include_router(auth.router)
+app.include_router(cuentas.router)
 app.include_router(departamentos.router)
 app.include_router(consolidacion.router)
 app.include_router(personal.router)

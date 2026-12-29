@@ -7,7 +7,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.security import GESTOR, require_central, require_dept_access
+from app.core.security import require_central, require_dept_access, rol_departamento
 from app.crud.auditoria import auditar
 from app.db.session import get_db
 from app.models.models import (
@@ -182,12 +182,12 @@ def asignar(usuario_id: int, datos: Adscripcion, db: BD, actor: Actor, area: Are
         raise HTTPException(404, "Usuario inexistente")
     if usuario.rol == "ADMIN":
         raise HTTPException(403, "No se puede reasignar un administrador")
-    tipos = {"OPERADOR": "operativo", "OBSERVADOR_SALA": "observacion", GESTOR: "central"}
-    if area.tipo != tipos[datos.rol] or area.estado != "activo":
+    if rol_departamento(area) != datos.rol or area.estado != "activo":
         raise HTTPException(409, "El destino no admite ese rol")
     if db.query(Sesion).filter_by(usuario_id=usuario_id, estado="ACTIVA").first():
         raise HTTPException(409, "El usuario tiene un turno abierto")
     origen, previo = usuario.departamento_id, usuario.rol
+    usuario.version_acceso += 1
     usuario.departamento_id, usuario.rol = area.id, datos.rol
     guardar(
         db,

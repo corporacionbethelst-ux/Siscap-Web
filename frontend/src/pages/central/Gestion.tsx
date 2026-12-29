@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plus, Pencil, MapPin, KeyRound, Users, Building2, ArrowRightLeft } from 'lucide-react';
+import { reasignar } from './Directorio';
 import type { Area } from '../../config/departamentos';
 import { useAuthStore } from '../../store/authStore';
 import { api } from '../../services/api';
@@ -129,7 +130,6 @@ function Permisos({ url, area, abrir }: { url: string; area: Area; abrir: Abrir 
   );
 }
 
-const roles = { operativo: 'OPERADOR', central: 'GESTOR_CENTRAL', observacion: 'OBSERVADOR_SALA' };
 function Ajustes({ area, areas, abrir }: { area: Area; areas: Area[]; abrir: Abrir }) {
   const [tab, set] = useState('Cuentas');
   const url = AREAS + '/' + area.id;
@@ -212,37 +212,7 @@ function Ajustes({ area, areas, abrir }: { area: Area; areas: Area[]; abrir: Abr
                       {u.rol === 'ADMIN' ? (
                         'Protegida'
                       ) : (
-                        <button
-                          className="enlace"
-                          onClick={() =>
-                            abrir({
-                              titulo: 'Reasignar cuenta',
-                              contexto: u.usuario + ' · ' + area.nombre,
-                              contenido: (
-                                <label>
-                                  Nuevo departamento y perfil
-                                  <select required name="destino" defaultValue="">
-                                    <option disabled value="">
-                                      Seleccione el destino
-                                    </option>
-                                    {destinos.map((d) => (
-                                      <option key={d.id} value={d.id}>
-                                        {d.codigo} · {texto(roles[d.tipo])}
-                                      </option>
-                                    ))}
-                                  </select>
-                                </label>
-                              ),
-                              guardar: (razon, form) => {
-                                const d = destinos.find((a) => a.id === Number(form.get('destino')))!;
-                                return api.put(AREAS + '/' + d.id + '/usuarios/' + u.id, {
-                                  razon,
-                                  rol: roles[d.tipo],
-                                });
-                              },
-                            })
-                          }
-                        >
+                        <button className="enlace" onClick={() => abrir(reasignar(u, area, destinos))}>
                           <ArrowRightLeft />
                           Reasignar
                         </button>

@@ -207,3 +207,68 @@ it('guarda el permiso para la identidad y el departamento elegidos con motivo', 
     }),
   );
 });
+
+it('reserva la vista de usuarios al administrador', () => {
+  for (const rol of ['GESTOR_CENTRAL', 'OPERADOR', 'OBSERVADOR_SALA'] as const)
+    expect(permite(cuenta(rol), CENTRAL + '/usuarios')).toBe(false);
+  expect(permite(cuenta('ADMIN'), CENTRAL + '/usuarios')).toBe(true);
+});
+
+it('ofrece alta directa en Central con contraseña temporal, sin elegir ADMIN', async () => {
+  const { Directorio } = await import('../src/pages/central/Directorio');
+  vi.spyOn(api, 'get').mockResolvedValue({ data: { cuentas: [], total: 0 } });
+  const crear = vi.spyOn(api, 'post').mockResolvedValue({ data: { id: 44, usuario: 'qa_prueba' } });
+  montar(
+    <Directorio
+      areas={[
+        area,
+        { ...area, id: 22, codigo: 'CENTRAL', tipo: 'central' },
+        { ...area, id: 23, estado: 'inactivo' },
+      ]}
+    />,
+  );
+  fireEvent.click(screen.getByText('Nuevo usuario'));
+  const dialogo = screen.getByRole('dialog');
+  const opciones = screen
+    .getAllByRole('option')
+    .filter((o) => dialogo.contains(o))
+    .map((o) => o.textContent);
+  expect(opciones).toEqual(['Seleccione el departamento', 'TEST · Operador', 'CENTRAL · Gestor central']);
+  const clave = 'temporal-prueba';
+  const confirmar = screen.getByRole('button', { name: 'Crear usuario' });
+  expect(confirmar.hasAttribute('disabled')).toBe(true);
+  for (const [label, value] of [
+    ['Usuario', 'qa_prueba'],
+    ['Nombre completo', 'Prueba'],
+    ['Contraseña temporal', clave],
+    ['Repetir contraseña temporal', clave],
+    ['Motivo del cambio', 'Alta QA'],
+  ]) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  }
+  fireEvent.change(dialogo.querySelector('select')!, { target: { value: '22' } });
+  fireEvent.click(confirmar);
+  await waitFor(() =>
+    expect(crear).toHaveBeenCalledExactlyOnceWith('/api/cuentas', {
+      usuario: 'qa_prueba',
+      nombre_completo: 'Prueba',
+      departamento_id: 22,
+      password: clave,
+      razon: 'Alta QA',
+    }),
+  );
+});
+
+it('muestra los permisos y protege al operador con turno abierto', async () => {
+  const { Directorio } = await import('../src/pages/central/Directorio');
+  const u = cuenta('OPERADOR');
+  vi.spyOn(api, 'get').mockImplementation(async (ruta) => ({
+    data: ruta.startsWith('/api/cuentas?')
+      ? { cuentas: [u], total: 1 }
+      : { ...u, turno: true, permisos: ['Historial operativo'], areas: ['TEST'] },
+  }));
+  montar(<Directorio areas={[area]} />);
+  await screen.findByText('Historial operativo');
+  for (const name of ['Restablecer contraseña', 'Desactivar cuenta', 'Reasignar'])
+    expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(true);
+});

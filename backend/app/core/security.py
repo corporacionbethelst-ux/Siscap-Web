@@ -29,7 +29,11 @@ ROL_SALA = "OBSERVADOR_SALA"
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        return pwd_context.verify(plain_password, hashed_password)
+    except ValueError:
+        # Un hash inválido en una cuenta heredada nunca habilita el inicio de sesión.
+        return False
 
 
 def get_password_hash(password: str) -> str:
@@ -47,16 +51,31 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None):
     return encoded_jwt
 
 
+def rol_departamento(area: Departamento):
+    if area.tipo == "central" and area.codigo == "CENTRAL":
+        return GESTOR
+    return {"operativo": ROL_OPERATIVO, "observacion": ROL_SALA}.get(area.tipo)
+
+
+def perfil_valido(usuario, area):
+    return bool(
+        area
+        and area.estado == "activo"
+        and (
+            (usuario.rol == "ADMIN" and area.tipo == "operativo")
+            or (usuario.rol and usuario.rol == rol_departamento(area))
+        )
+    )
+
+
+def validar_clave(clave: str):
+    if len(clave.strip()) < 12 or len(clave.encode()) > 72 or "\x00" in clave:
+        raise HTTPException(422, "Use al menos 12 caracteres y un máximo de 72 bytes.")
+
+
 def validar_cuenta(db: Session, usuario: Usuario):
     area = db.get(Departamento, usuario.departamento_id, populate_existing=True)
-    tipos = {"OPERADOR": "operativo", "ADMIN": "operativo", ROL_SALA: "observacion", GESTOR: "central"}
-    if (
-        usuario.estatus != "ACTIVO"
-        or not area
-        or area.estado != "activo"
-        or area.tipo != tipos.get(usuario.rol)
-        or (usuario.rol == GESTOR and area.codigo != "CENTRAL")
-    ):
+    if usuario.estatus != "ACTIVO" or not perfil_valido(usuario, area):
         raise HTTPException(403, "Cuenta o departamento sin autorización")
     return area
 
@@ -79,7 +98,12 @@ def autenticar(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db
     except JWTError:
         raise invalido from None
     usuario = get_usuario_by_username(db, claims["sub"])
-    if not usuario or claims.get("rol") != usuario.rol:
+    if (
+        not usuario
+        or claims.get("rol") != usuario.rol
+        or usuario.temporal_hasta is not None
+        or claims.get("version_acceso", 0) != usuario.version_acceso
+    ):
         raise invalido
     area = validar_cuenta(db, usuario)
     if "departamento_id" not in claims:

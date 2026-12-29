@@ -137,3 +137,17 @@ upgrade, downgrade y transformación de datos. No editar revisiones publicadas.
 Probar instalación limpia, avance desde la versión anterior con datos,
 reversión en copia aislada y alembic check. Incluir las instrucciones de
 despliegue y recuperación en el mismo PR.
+
+Actualización de ensayo desde 0004_pendientes
+----------------------------------------------
+
+0005_cuentas agrega usuarios.version_acceso con valor inicial 0 y
+usuarios.temporal_hasta, inicialmente nulo. Solo en una base desechable
+de ensayo verificada, ejecutar alembic upgrade head y alembic check.
+El backend comprueba la revisión antes de arrancar. Las contraseñas,
+asignaciones de Sala y turnos existentes permanecen intactos.
+
+La reversión se bloquea si existen claves temporales. Un backend anterior
+no reconoce revocaciones por versión. Para volver al ensayo previo, usar
+la copia anterior con sus imágenes originales y una clave de firma nueva.
+No conservar tokens entre versiones.

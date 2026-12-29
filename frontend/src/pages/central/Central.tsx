@@ -8,6 +8,7 @@ import {
   ListChecks,
   LogOut,
   Settings2,
+  Users,
   ShieldAlert,
   ShieldCheck,
   RefreshCw,
@@ -17,6 +18,7 @@ import { useAuthStore } from '../../store/authStore';
 import { CENTRAL, type Area } from '../../config/departamentos';
 import { AREAS, BASE, parametros, useDatos, type Filtros, type Resumen } from '../../services/central';
 import { Barra, Exportar, periodo } from './Filtros';
+import { Directorio } from './Directorio';
 import { Gestion } from './Gestion';
 import { Espera } from './comun';
 import { Registros, Turnos } from './Registros';
@@ -32,6 +34,7 @@ const paginas = [
   ['eventos', 'Eventos', 'Eventos críticos', ShieldAlert],
   ['auditoria', 'Auditoría', 'Auditoría consolidada', ListChecks],
   ['gestion', 'Gestión', 'Gestión departamental', Settings2],
+  ['usuarios', 'Usuarios', 'Usuarios y permisos', Users],
 ] as const;
 
 function EnVivo({ query }: { query: string }) {
@@ -70,7 +73,7 @@ export default function Central() {
   const [f, cambiar] = useState<Filtros>(() => periodo());
   const catalogo = useDatos<Area[]>(AREAS, true, 60000);
   const cache = useQueryClient();
-  if (!pagina) return <Navigate to={CENTRAL} replace />;
+  if (!pagina || (vista === 'usuarios' && user?.rol !== 'ADMIN')) return <Navigate to={CENTRAL} replace />;
   if (!user) return null;
   const areas = catalogo.data ?? [];
   const operativas = areas.filter((a) => a.tipo === 'operativo');
@@ -105,16 +108,18 @@ export default function Central() {
       </header>
       <nav aria-label="Central">
         <div className="contenedor">
-          {paginas.map(([id, label, , Icon]) => (
-            <Link
-              key={id}
-              to={CENTRAL + (id ? '/' + id : '')}
-              aria-current={vista === id ? 'page' : undefined}
-            >
-              <Icon />
-              {label}
-            </Link>
-          ))}
+          {paginas
+            .filter(([id]) => id !== 'usuarios' || user.rol === 'ADMIN')
+            .map(([id, label, , Icon]) => (
+              <Link
+                key={id}
+                to={CENTRAL + (id ? '/' + id : '')}
+                aria-current={vista === id ? 'page' : undefined}
+              >
+                <Icon />
+                {label}
+              </Link>
+            ))}
         </div>
       </nav>
       <main className="contenedor">
@@ -138,6 +143,8 @@ export default function Central() {
           <Espera error={catalogo.error} reintentar={catalogo.refetch} />
         ) : !catalogo.data ? (
           <Espera />
+        ) : vista === 'usuarios' ? (
+          <Directorio areas={areas} />
         ) : gestion ? (
           <Gestion areas={areas} />
         ) : (
