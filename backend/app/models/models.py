@@ -66,6 +66,8 @@ class Usuario(RegistroDPP, Base):
     id = Column(Integer, primary_key=True, index=True)
     usuario = Column(String(50), unique=True, nullable=False, index=True)
     password = Column(String(255), nullable=False)
+    version_acceso = Column(Integer, nullable=False, server_default="0")
+    temporal_hasta = Column(DateTime(timezone=True))
     nombre_completo = Column(String(150), nullable=False)
     rol = Column(String(20), default="OPERADOR")
     estatus = Column(String(20), default="ACTIVO")

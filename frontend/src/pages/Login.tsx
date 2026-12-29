@@ -1,4 +1,5 @@
 import { inicio, permite, modulos } from '../config/departamentos';
+import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuthStore } from '../store/authStore';
@@ -8,19 +9,21 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const { login, isLoading } = useAuthStore();
+  const [temporal, cambiar] = useState(false);
+  const [nueva, escribir] = useState('');
   const navigate = useNavigate();
   const location = useLocation();
 
   const next = new URLSearchParams(location.search).get('next') ?? '';
-  const modulo = modulos.find(m => next === m.ruta || next.startsWith(m.ruta + '/'));
+  const modulo = modulos.find((m) => next === m.ruta || next.startsWith(m.ruta + '/'));
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      const user = await login(username, password);
+      const user = await login(username, password, temporal ? nueva : undefined);
       const permitido = /^\/dept\/[a-z0-9/-]+$/.test(next) && permite(user, next);
-      navigate(permitido ? next : inicio(user), {replace:true});
-    } catch {
-      // El store ya muestra el motivo del error.
+      navigate(permitido ? next : inicio(user), { replace: true });
+    } catch (error) {
+      if (isAxiosError(error) && error.response?.status === 428) cambiar(true);
     }
   };
 
@@ -47,39 +50,39 @@ export default function Login() {
             <Shield className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-bold text-white">SISCAP Web</h1>
-          <p className="text-slate-400 text-sm mt-1">
-            {modulo?.nombre ?? 'Unidad de Seguridad Integral'}
-          </p>
+          <p className="text-slate-400 text-sm mt-1">{modulo?.nombre ?? 'Unidad de Seguridad Integral'}</p>
         </div>
 
         {/* Formulario */}
         <div className="p-8">
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-2">
-                Usuario
-              </label>
+              <label className="block text-sm font-semibold text-slate-300 mb-2">Usuario</label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
                 <input
                   type="text"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    cambiar(false);
+                    escribir('');
+                  }}
                   className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
-                  placeholder="Nombre de usuario" autoComplete="username"
+                  placeholder="Nombre de usuario"
+                  autoComplete="username"
                   required
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-slate-300 mb-2">
-                Contraseña
-              </label>
+              <label className="block text-sm font-semibold text-slate-300 mb-2">Contraseña</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-500" />
                 <input
-                  type="password" autoComplete="current-password"
+                  type="password"
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="w-full pl-10 pr-4 py-3 bg-white/5 border border-white/10 rounded-lg text-white placeholder-slate-500 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
@@ -89,6 +92,40 @@ export default function Login() {
               </div>
             </div>
 
+            {temporal && (
+              <div className="space-y-3 text-sm text-slate-200">
+                <p>Reemplaza la clave temporal. Usa al menos 12 caracteres y hasta 72 bytes.</p>
+                <label className="block">
+                  Nueva contraseña
+                  <input
+                    type="password"
+                    required
+                    autoComplete="new-password"
+                    minLength={12}
+                    value={nueva}
+                    onChange={(e) => escribir(e.target.value)}
+                    className="mt-1 w-full p-3 bg-white/5 border border-white/10 rounded-lg"
+                  />
+                </label>
+                <label className="block">
+                  Repetir nueva contraseña
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    ref={(n) =>
+                      n?.setCustomValidity(n.value === nueva ? '' : 'Las contraseñas deben coincidir')
+                    }
+                    onInput={(e) =>
+                      e.currentTarget.setCustomValidity(
+                        e.currentTarget.value === nueva ? '' : 'Las contraseñas deben coincidir',
+                      )
+                    }
+                    className="mt-1 w-full p-3 bg-white/5 border border-white/10 rounded-lg"
+                  />
+                </label>
+              </div>
+            )}
             <button
               type="submit"
               disabled={isLoading}
@@ -99,6 +136,8 @@ export default function Login() {
                   <Loader2 className="w-5 h-5 animate-spin" />
                   Validando...
                 </>
+              ) : temporal ? (
+                'Cambiar contraseña e ingresar'
               ) : (
                 'Iniciar Sesión'
               )}

@@ -20,7 +20,7 @@ interface AuthState {
   sesionActiva: Sesion | null;
   isLoading: boolean;
   isChecking: boolean;
-  login: (username: string, password: string) => Promise<User>;
+  login: (username: string, password: string, nueva?: string) => Promise<User>;
   logout: () => void;
   checkAuth: () => Promise<void>;
   setSesionActiva: (sesion: Sesion) => void;
@@ -32,11 +32,11 @@ const desconectado = { user: null, sesionActiva: null, isChecking: false, isLoad
 export const useAuthStore = create<AuthState>((set, get) => ({
   ...desconectado,
   isChecking: true,
-  login: async (username, password) => {
+  login: async (username, password, nueva) => {
     const actual = ++revision;
     set({ isLoading: true });
     try {
-      await apiLogin(username, password);
+      await apiLogin(username, password, nueva);
       const user: User = await getMe();
       if (actual !== revision) throw new Error('Sesión reemplazada');
       set({ ...desconectado, user });

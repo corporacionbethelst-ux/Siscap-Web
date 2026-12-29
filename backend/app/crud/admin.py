@@ -47,9 +47,8 @@ def crear_usuario(db: Session, data: UsuarioCreate, actor):
     )
     db.add(usuario)
     db.flush()
-    if usuario.departamento_id != actor.departamento_id:
-        auditar(db, actor, "CREAR_USUARIO", [usuario.departamento_id], "Alta de cuenta de Sala",
-                datos={"usuario_id": usuario.id, "rol": usuario.rol})
+    auditar(db, actor, "CREAR_USUARIO", [usuario.departamento_id], "Alta desde Administración",
+            datos={"usuario_id": usuario.id, "rol": usuario.rol})
     db.commit()
     db.refresh(usuario)
     return usuario
@@ -64,24 +63,32 @@ def actualizar_usuario(db: Session, usuario_id: int, data: UsuarioUpdate, actor)
 
     # Si hay contraseña, hashearla
     if update_data.get("password"):
+        if usuario.temporal_hasta is not None:
+            raise ValueError("Restablezca la contraseña temporal en Central → Usuarios")
         update_data["password"] = get_password_hash(update_data["password"])
     elif "password" in update_data:
         del update_data["password"]
 
     if "rol" in update_data and not update_data["rol"]:
         raise ValueError("El rol es obligatorio")
-    if update_data.get("rol") and update_data["rol"] != usuario.rol:
+    cambia_rol = update_data.get("rol", usuario.rol) != usuario.rol
+    cambia_estado = update_data.get("estatus", usuario.estatus) != usuario.estatus
+    if usuario.id == actor.id and (cambia_rol or cambia_estado):
+        raise ValueError("No puede cambiar su propio perfil o estado")
+    if cambia_rol or cambia_estado or "password" in update_data:
         if db.query(Sesion).filter_by(usuario_id=usuario.id, estado="ACTIVA").first():
             raise ValueError("El usuario tiene un turno abierto")
+        usuario.version_acceso += 1
+    if cambia_rol:
         update_data["departamento_id"] = id_departamento("SS" if update_data["rol"] == "OBSERVADOR_SALA" else "DPP")
     for field, value in update_data.items():
         setattr(usuario, field, value)
 
     db.flush()
     areas = {origen, usuario.departamento_id}
-    if areas - {actor.departamento_id}:
-        auditar(db, actor, "EDITAR_USUARIO", areas, "Administración de cuentas DPP y Sala",
-                datos={"usuario_id": usuario.id, "rol": usuario.rol, "campos": sorted(update_data)})
+    auditar(db, actor, "EDITAR_USUARIO", areas, "Administración de cuentas DPP y Sala",
+            datos={"usuario_id": usuario.id, "rol": usuario.rol, "estatus": usuario.estatus,
+                   "campos": sorted(update_data)})
     db.commit()
     db.refresh(usuario)
     return usuario

@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import App from './App';
+import { Entorno } from './Entorno';
 import './index.css';
 
 import { useAuthStore } from './store/authStore';
@@ -39,6 +40,7 @@ function Aplicacion() {
   );
   return (
     <QueryClientProvider client={queryClient}>
+      <Entorno />
       <App />
     </QueryClientProvider>
   );

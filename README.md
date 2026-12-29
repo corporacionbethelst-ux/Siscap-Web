@@ -17,7 +17,7 @@ Aplicación web para el control de acceso, materiales y visitantes en puntos de 
 
 El [Departamento Central](docs/central.md) está disponible en `/dept/central` para ADMIN y GESTOR_CENTRAL. Incluye resumen en vivo, filtros combinados, movimientos, turnos, eventos, auditoría y gestión de accesos. El [modelo departamental](docs/modelo-departamental.md) conserva las identidades globales y el bloqueo por punto. DPP y Sala Situacional mantienen sus rutas.
 
-La API requiere la migración `0004_pendientes`. ADMIN puede delegar la gestión a GESTOR_CENTRAL. Los usuarios con tokens anteriores necesitan iniciar sesión de nuevo para entrar a Central.
+La API requiere la migración `0005_cuentas`. El [directorio de usuarios y permisos](docs/cuentas.md) está disponible en Central para ADMIN. ADMIN puede delegar la gestión a GESTOR_CENTRAL. Los usuarios con tokens anteriores necesitan iniciar sesión de nuevo para entrar a Central.
 
 **Rutas por cuenta.** El portal público ofrece las tres entradas conocidas. Tras iniciar sesión, la API identifica el departamento de la cuenta y entrega el catálogo completo únicamente a los perfiles de Central. Los nuevos departamentos operativos utilizan `/dept/<id>` y las mismas páginas de turnos, movimientos y consultas. El operador puede entrar directamente por `/login`. Las rutas cortas de DPP siguen disponibles.
 

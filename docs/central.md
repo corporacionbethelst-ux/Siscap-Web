@@ -1,6 +1,6 @@
 # Departamento Central · Interfaz y API
 
-La revisión `0003_central` activa CENTRAL. DPP conserva su operación por punto y Sala Situacional empieza con acceso de lectura a DPP. Los nombres de nuevas áreas se definen al darlas de alta. La Fase 3 utiliza ese mismo esquema.
+La revisión `0003_central` activa CENTRAL. DPP conserva su operación por punto y Sala Situacional empieza con acceso de lectura a DPP. Los nombres de nuevas áreas se definen al darlas de alta. La revisión `0005_cuentas` incorpora el [directorio de usuarios y permisos](cuentas.md).
 
 ## Uso del panel
 
@@ -8,6 +8,7 @@ Acceder por el portal o por `/dept/central`. El perfil GESTOR_CENTRAL llega dire
 
 | Vista | Uso |
 | --- | --- |
+| Usuarios | Solo ADMIN. Alta directa por departamento, ficha de permisos, contraseña temporal, reasignación y estado de la cuenta. |
 | Resumen | Muestra los últimos siete días por defecto. El indicador de conexión distingue la recepción en vivo de los reintentos. Al perder la conexión se consulta el resumen cada 15 segundos hasta restablecer el flujo. |
 | Movimientos | Cronología de personal, materiales y visitantes. Exportar desde esta vista o desde el resumen descarga el resultado filtrado completo dentro del límite del servidor. |
 | Turnos | Estado actual de los puntos. Seleccionar turnos de la página, revisar la lista y confirmar con motivo. Los filtros de fechas se reservan para el histórico. |
@@ -21,7 +22,7 @@ El portal previo a la autenticación mantiene accesos a DPP, Sala y Central. La 
 
 ## Acceso
 
-El inicio de sesión habitual emite un JWT con `sub`, `rol`, `departamento_id` y vencimiento. `GET /api/auth/me` devuelve la adscripción. La API comprueba la cuenta y el departamento en cada solicitud. Tras cambiar el rol o la adscripción hay que iniciar sesión de nuevo. Los tokens v6 firmados que todavía estén vigentes conservan el acceso anterior mientras la cuenta mantenga su rol y departamento originales. Central requiere un token nuevo.
+El inicio de sesión habitual emite un JWT con `sub`, `rol`, `departamento_id`, `version_acceso` y vencimiento. `GET /api/auth/me` devuelve la adscripción. La API comprueba la cuenta y el departamento en cada solicitud. Tras cambiar el rol o la adscripción hay que iniciar sesión de nuevo. Los tokens v6 firmados que todavía estén vigentes conservan el acceso anterior mientras la cuenta mantenga su rol y departamento originales. Central requiere un token nuevo.
 
 | Rol | Ámbito |
 | --- | --- |
@@ -30,7 +31,7 @@ El inicio de sesión habitual emite un JWT con `sub`, `rol`, `departamento_id` y
 | ADMIN | Administración habitual de DPP y cuentas de Sala. Acceso transversal en las rutas de Central y delegación de roles. |
 | GESTOR_CENTRAL | Gestión, consultas y exportación en las rutas centrales. Sin acceso a las mutaciones operativas ni a la asignación de usuarios. |
 
-Para delegar la gestión, ADMIN puede crear una cuenta de operador en `POST /api/admin/usuarios` o elegir una existente sin turno. Obtiene el ID de CENTRAL con `GET /api/departamentos` y envía `PUT /api/departamentos/{id}/usuarios/{usuario_id}` con este cuerpo.
+Para delegar la gestión, ADMIN puede crear una cuenta directamente en CENTRAL desde Usuarios. Para trasladar una cuenta existente sin turno, obtiene el ID de CENTRAL con `GET /api/departamentos` y envía `PUT /api/departamentos/{id}/usuarios/{usuario_id}` con este cuerpo.
 
 ```json
 {"rol":"GESTOR_CENTRAL","razon":"Delegación de supervisión regional"}

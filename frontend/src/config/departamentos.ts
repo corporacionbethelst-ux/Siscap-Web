@@ -60,6 +60,7 @@ export function permite(user: User, ruta: string) {
   const [, prefijo, id, pagina] = ruta.split('/');
   if (prefijo !== 'dept') return false;
   const raiz = '/dept/' + id;
+  if (raiz === CENTRAL && pagina === 'usuarios' && user.rol !== 'ADMIN') return false;
   if (raiz === CENTRAL) return esCentral(user.rol) && !ruta.slice(CENTRAL.length + 1).includes('/');
   if (raiz === SALA) return !pagina && (user.rol === 'ADMIN' || user.rol === 'OBSERVADOR_SALA');
   if (user.rol !== 'ADMIN' && user.rol !== 'OPERADOR') return false;
