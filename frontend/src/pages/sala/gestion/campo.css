@@ -1,0 +1,41 @@
+.ss2 .ss7-cola.caja {
+  padding: 15px 18px;
+  margin: 16px 0;
+  border-left: 4px solid var(--teal);
+}
+.ss2 .ss7-cola .linea {
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ss2 .ss7-cola b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ss2 .ss7-cola small {
+  color: var(--soft);
+  display: block;
+  margin: 6px 0;
+}
+.ss2 .ss7-cola p {
+  margin: 6px 0;
+  color: var(--teal);
+}
+.ss2 .ss7-cola p[role='alert'] {
+  color: #a83521;
+}
+.ss2 .ss7-fila {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 10px;
+  font-size: 13px;
+}
+.ss2 .ss7-revision {
+  flex-basis: 100%;
+  order: 1;
+  padding: 12px;
+  background: #f3f7fa;
+  border-radius: 9px;
+  overflow-wrap: anywhere;
+}

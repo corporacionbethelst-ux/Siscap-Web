@@ -1,0 +1,43 @@
+:is(.central, .ss2) .ss7-similares {
+  margin: 16px 0;
+  padding: 16px;
+  background: #fff8e9;
+  border: 1px solid #e9d6a9;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+  color: #382e19;
+  & h3 {
+    font-size: 16px;
+    margin: 0 0 8px;
+  }
+  & article {
+    padding: 12px;
+    background: white;
+    border: 1px solid #e1ded6;
+    border-radius: 10px;
+    margin: 8px 0;
+  }
+  & small,
+  & p {
+    font-size: 13px;
+    display: block;
+    color: #57616e;
+    line-height: 1.5;
+    margin: 5px 0;
+  }
+  & article > div {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  & button {
+    cursor: pointer;
+    background: #f2f6fb;
+    color: #174b6a;
+    border: 1px solid #c7d7e1;
+    border-radius: 8px;
+    padding: 8px;
+    font-weight: 600;
+    font-size: 13px;
+  }
+}

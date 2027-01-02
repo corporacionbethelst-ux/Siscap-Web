@@ -22,7 +22,8 @@ from app.core.security import (
 from app.crud.auditoria import auditar
 from app.db.session import get_db
 from app.models.models import AlcanceSala, Departamento, Sesion, Usuario
-from app.schemas.central import Motivo, Texto
+from app.schemas.central import Motivo, PerfilSS, Texto
+from app.ss.permisos import permisos_cuenta, retirar
 
 router = APIRouter(prefix="/api/cuentas", tags=["Cuentas"])
 BD = Annotated[Session, Depends(get_db)]
@@ -44,6 +45,7 @@ class Temporal(Motivo):
 
 
 class Alta(Temporal):
+    perfil_ss: PerfilSS | None = None
     usuario: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,49}$")
     nombre_completo: Texto
     departamento_id: int = Field(gt=0)
@@ -170,6 +172,7 @@ def detalle(uid: int, db: BD, actor: Admin):
                     "Liberación de turnos con motivo",
                 ]
             )
+        permisos.extend(permisos_cuenta(db, u))
         if u.rol == "ADMIN":
             permisos.extend(["Administración de cuentas", "Importación masiva"])
     resultado = dict(**resumen(u), permisos=permisos, areas=visibles, turno=tiene_turno(db, uid))
@@ -191,11 +194,13 @@ def crear(datos: Alta, db: BD, actor: Admin):
     area = db.query(Departamento).filter_by(id=datos.departamento_id).with_for_update(read=True).first()
     if not area or area.estado != "activo" or not rol_departamento(area):
         raise HTTPException(409, "Seleccione un departamento activo compatible")
+    if datos.perfil_ss and (area.codigo != "SS" or area.tipo != "observacion"):
+        raise HTTPException(409, "Los perfiles de gestión de Sala requieren SS")
     usuario = Usuario(
         usuario=datos.usuario,
         nombre_completo=datos.nombre_completo,
         departamento_id=area.id,
-        rol=rol_departamento(area),
+        rol=datos.perfil_ss or rol_departamento(area),
         estatus="ACTIVO",
     )
     temporal(usuario, datos)
@@ -224,6 +229,8 @@ def estado(uid: int, datos: Estado, db: BD, actor: Admin):
     activar = datos.estatus == "ACTIVO"
     if activar and not perfil_valido(u, db.get(Departamento, u.departamento_id)):
         raise HTTPException(409, "El departamento o perfil no está habilitado")
+    if not activar:
+        retirar(db, u, actor, datos.razon)
     u.estatus = datos.estatus
     u.version_acceso += 1
     return guardar(db, actor, u, "ACTIVAR_USUARIO" if activar else "DESACTIVAR_USUARIO", datos.razon)

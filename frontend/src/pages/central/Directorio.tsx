@@ -5,12 +5,25 @@ import { api } from '../../services/api';
 import { AREAS, useDatos, type Cuenta } from '../../services/central';
 import { Confirmar, Espera, Paginas, texto, type Accion } from './comun';
 import './directorio.css';
+import PermisosSala from './PermisosSala';
 
 const URL = '/api/cuentas';
 type Fila = Cuenta & { departamento_id: number; temporal: boolean; nombre_completo: string };
 type Detalle = Fila & { areas: string[]; permisos: string[]; turno: boolean };
 type Abrir = (accion: Accion) => void;
 const roles = { operativo: 'OPERADOR', central: 'GESTOR_CENTRAL', observacion: 'OBSERVADOR_SALA' };
+
+const perfilesSala = ['REPORTANTE_SS', 'OPERADOR_SS', 'SUPERVISOR_SS'];
+function opciones(area: Area, actual?: string) {
+  const lista = area.codigo === 'SS' ? [roles.observacion, ...perfilesSala] : [roles[area.tipo]];
+  return lista
+    .filter((rol) => rol !== actual)
+    .map((rol) => (
+      <option key={area.id + '-' + rol} value={perfilesSala.includes(rol) ? area.id + ':' + rol : area.id}>
+        {area.codigo} · {texto(rol)}
+      </option>
+    ));
+}
 
 export function reasignar(u: Cuenta, area: Area, destinos: Area[]): Accion {
   return {
@@ -23,19 +36,16 @@ export function reasignar(u: Cuenta, area: Area, destinos: Area[]): Accion {
           <option disabled value="">
             Seleccione el destino
           </option>
-          {destinos.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.codigo} · {texto(roles[d.tipo])}
-            </option>
-          ))}
+          {destinos.map((d) => opciones(d, d.id === area.id ? u.rol : undefined))}
         </select>
       </label>
     ),
     guardar: (razon, form) => {
-      const d = destinos.find((a) => a.id === Number(form.get('destino')))!;
+      const [id, perfil] = String(form.get('destino')).split(':');
+      const d = destinos.find((a) => a.id === Number(id))!;
       return api.put(AREAS + '/' + d.id + '/usuarios/' + u.id, {
         razon,
-        rol: roles[d.tipo],
+        rol: perfil || roles[d.tipo],
       });
     },
   };
@@ -91,7 +101,7 @@ function nombre(u?: Fila) {
 function alta(areas: Area[], creado: (cuenta: Fila) => void): Accion {
   return {
     titulo: 'Crear usuario',
-    contexto: 'El departamento determina el perfil de la cuenta.',
+    contexto: 'En Sala elige el perfil según las tareas de la persona.',
     confirmar: 'Crear usuario',
     contenido: (
       <>
@@ -114,22 +124,18 @@ function alta(areas: Area[], creado: (cuenta: Fila) => void): Accion {
             <option value="" disabled>
               Seleccione el departamento
             </option>
-            {areas
-              .filter((a) => a.estado === 'activo')
-              .map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.codigo} · {texto(roles[a.tipo])}
-                </option>
-              ))}
+            {areas.filter((a) => a.estado === 'activo').map((a) => opciones(a))}
           </select>
         </label>
         <Clave />
       </>
     ),
     guardar: async (razon, form) => {
+      const [id, perfil] = String(form.get('departamento_id')).split(':');
       const { data } = await api.post<Fila>(URL, {
         ...Object.fromEntries(form),
-        departamento_id: Number(form.get('departamento_id')),
+        departamento_id: Number(id),
+        ...(perfil ? { perfil_ss: perfil } : {}),
         razon,
       });
       creado(data);
@@ -153,7 +159,7 @@ function Ficha({
   const u = datos.data;
   const area = areas.find((a) => a.id === u?.departamento_id);
   if (!u || !area || datos.error) return <Espera error={datos.error} reintentar={datos.refetch} />;
-  const destinos = areas.filter((a) => a.id !== area.id && a.estado === 'activo');
+  const destinos = areas.filter((a) => (a.id !== area.id || a.codigo === 'SS') && a.estado === 'activo');
   const activo = u.estatus === 'ACTIVO';
   const cambio = activo ? 'Desactivar' : 'Activar';
   const contexto = u.usuario + ' · ' + area.codigo;
@@ -195,6 +201,9 @@ function Ficha({
         <p className="nota">Cuenta de administrador protegida.</p>
       ) : (
         <>
+          {(perfilesSala.includes(u.rol) || u.rol === 'GESTOR_CENTRAL') && (
+            <PermisosSala key={u.id} cuenta={u} abrir={abrir} />
+          )}
           {u.turno && (
             <p className="nota">Turno abierto. Coordina el cierre normal antes de modificar el acceso.</p>
           )}

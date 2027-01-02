@@ -100,7 +100,11 @@ export class Fin extends Error {
 }
 
 // Los fragmentos de red pueden partir tanto una línea como un carácter UTF-8.
-export async function leerFlujo(body: ReadableStream<Uint8Array>, recibir: (panel: Panel) => void) {
+export async function leerFlujo<T = Panel>(
+  body: ReadableStream<Uint8Array>,
+  recibir: (panel: T) => void,
+  pulso?: () => void,
+) {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let pendiente = '';
@@ -127,6 +131,7 @@ export async function leerFlujo(body: ReadableStream<Uint8Array>, recibir: (pane
           .join('\n');
         if (tipo === 'fin') throw new Fin(JSON.parse(datos).estado);
         if (tipo === 'panel') recibir(JSON.parse(datos));
+        else if (bloque.startsWith(': conectado')) pulso?.();
       }
     }
   } finally {
@@ -134,15 +139,21 @@ export async function leerFlujo(body: ReadableStream<Uint8Array>, recibir: (pane
   }
 }
 
-export async function conectar(query: string, signal: AbortSignal, recibir: (panel: Panel) => void) {
+export async function conectar<T = Panel>(
+  query: string,
+  signal: AbortSignal,
+  recibir: (panel: T) => void,
+  base = BASE,
+  pulso?: () => void,
+) {
   const token = localStorage.getItem('siscap_token');
   if (!token) throw new Fin(401);
-  const response = await fetch(api.getUri({ url: BASE + '/stream?' + query }), {
+  const response = await fetch(api.getUri({ url: base + '/stream?' + query }), {
     signal,
     headers: { Authorization: 'Bearer ' + token, Accept: 'text/event-stream' },
     cache: 'no-store',
   });
   if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream'))
     throw new Fin(response.status);
-  await leerFlujo(response.body, recibir);
+  await leerFlujo(response.body, recibir, pulso);
 }

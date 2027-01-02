@@ -8,6 +8,7 @@ Acceder por el portal o por `/dept/central`. El perfil GESTOR_CENTRAL llega dire
 
 | Vista | Uso |
 | --- | --- |
+| [Sala Situacional](ss-3.md) | Para GESTOR_CENTRAL con monitoreo territorial. Indicadores, seguimiento y escalamiento autorizado. |
 | Usuarios | Solo ADMIN. Alta directa por departamento, ficha de permisos, contraseña temporal, reasignación y estado de la cuenta. |
 | Resumen | Muestra los últimos siete días por defecto. El indicador de conexión distingue la recepción en vivo de los reintentos. Al perder la conexión se consulta el resumen cada 15 segundos hasta restablecer el flujo. |
 | Movimientos | Cronología de personal, materiales y visitantes. Exportar desde esta vista o desde el resumen descarga el resultado filtrado completo dentro del límite del servidor. |

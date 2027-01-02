@@ -1,0 +1,1148 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"
+  />
+  <title>SISCAP · Recorrido de Sala y Central | SS-0</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font:
+        15px/1.48 'Segoe UI',
+        Arial,
+        sans-serif;
+      background: #f3f6fa;
+      color: #14253c;
+      font-variant-numeric: tabular-nums;
+    }
+    :root {
+      --teal: #00736c;
+      --line: #dfe7ef;
+      --muted: #52677d;
+      --navy: #112641;
+    }
+    main,
+    header > div,
+    nav > div,
+    .test > div {
+      width: min(1180px, 93%);
+      margin: auto;
+    }
+    header {
+      color: white;
+      background: var(--navy);
+    }
+    header > div,
+    nav > div,
+    .test > div,
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header > div {
+      min-height: 68px;
+    }
+    header strong {
+      font-size: 21px;
+      letter-spacing: 1.1px;
+    }
+    header span {
+      border-left: 1px solid #4c627d;
+      padding-left: 18px;
+      color: #d7e5f2;
+    }
+    header b {
+      font-size: 13px;
+      color: #95e5d8;
+      font-weight: 600;
+    }
+    svg {
+      width: 19px;
+      height: 19px;
+      flex: none;
+      vertical-align: middle;
+    }
+    header svg {
+      width: 32px;
+      height: 32px;
+      color: #5fe2ce;
+    }
+    .push {
+      margin-left: auto;
+    }
+    nav {
+      background: white;
+      border-bottom: 1px solid var(--line);
+    }
+    button,
+    select,
+    input,
+    textarea {
+      font: inherit;
+      color: inherit;
+      background: white;
+      border: 1px solid #c6d3de;
+      border-radius: 8px;
+      padding: 10px 14px;
+      max-width: 100%;
+    }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    button:hover {
+      background: #e4f4f2;
+      color: #084c4a;
+    }
+    button:focus-visible,
+    input:focus,
+    textarea:focus,
+    select:focus {
+      outline: 3px solid #599dce;
+      outline-offset: 2px;
+    }
+    button.primary {
+      background: var(--teal);
+      color: white;
+      border-color: var(--teal);
+    }
+    button.primary:hover {
+      background: #005751;
+    }
+    nav button,
+    button.link {
+      border: none;
+      color: var(--muted);
+      background: transparent;
+    }
+    nav button {
+      padding: 16px 12px 14px;
+      border-radius: 0;
+      border-bottom: 3px solid transparent;
+    }
+    nav button.active {
+      color: var(--teal);
+      border-bottom-color: var(--teal);
+    }
+    button.link {
+      color: var(--teal);
+      padding: 6px;
+    }
+    .test {
+      background: #fff6da;
+      color: #6b511d;
+      font-size: 13px;
+    }
+    .test > div {
+      min-height: 34px;
+      padding: 4px 0;
+    }
+    .test button {
+      color: inherit;
+      font-size: 13px;
+      padding: 0;
+    }
+    main {
+      padding: 28px 0 48px;
+    }
+    h1,
+    h2,
+    h3,
+    p {
+      margin: 0;
+    }
+    h1 {
+      font-size: clamp(25px, 3vw, 32px);
+      letter-spacing: -0.7px;
+      line-height: 1.25;
+      margin: 5px 0;
+    }
+    h2 {
+      font-size: 19px;
+      letter-spacing: -0.35px;
+    }
+    h3 {
+      font-size: 16px;
+    }
+    p,
+    small,
+    .muted {
+      color: var(--muted);
+    }
+    small {
+      font-size: 13px;
+    }
+    .eyebrow {
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      font-size: 12px;
+      color: var(--teal);
+    }
+    .stats,
+    .split,
+    .cols {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: repeat(4, 1fr);
+      margin: 22px 0;
+    }
+    .split {
+      grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+      align-items: start;
+    }
+    .cols {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin: 14px 0;
+    }
+    .card,
+    .stat {
+      background: white;
+      border-radius: 13px;
+      border: 1px solid var(--line);
+      box-shadow: 0 2px 5px #14223904;
+      min-width: 0;
+    }
+    .card {
+      padding: 22px;
+      overflow-wrap: anywhere;
+    }
+    .stat {
+      padding: 15px 20px;
+      text-align: left;
+      display: block;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .stat strong {
+      display: block;
+      font-size: 31px;
+      color: var(--navy);
+      line-height: 1.2;
+      margin-top: 7px;
+    }
+    .stat.on {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 1px var(--teal);
+    }
+    .stat svg {
+      float: right;
+      color: var(--teal);
+    }
+    .red strong,
+    .red svg {
+      color: #b22f40;
+    }
+    .card + .card {
+      margin-top: 16px;
+    }
+    .head {
+      justify-content: space-between;
+    }
+    .item {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 10px;
+      border: none;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      padding: 15px 2px;
+    }
+    .item b,
+    .item small {
+      display: block;
+    }
+    .item b {
+      font-size: 16px;
+      margin: 3px 0;
+    }
+    .item > span:last-child {
+      text-align: right;
+    }
+    .item small {
+      font-weight: 400;
+    }
+    .pill,
+    .code {
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-block;
+    }
+    .code {
+      color: #396079;
+      letter-spacing: 0.4px;
+    }
+    .pill {
+      border-radius: 6px;
+      padding: 4px 8px;
+      background: #ebf1f6;
+      color: #425978;
+      white-space: nowrap;
+      margin: 3px 0;
+    }
+    .crit {
+      background: #fce7e8;
+      color: #a51f35;
+    }
+    .warn {
+      background: #fff0cf;
+      color: #89500d;
+    }
+    .ok {
+      background: #dff5ed;
+      color: #08604b;
+    }
+    .activecase {
+      background: #e5efff;
+      color: #214f9e;
+    }
+    .notice {
+      padding: 13px 16px;
+      border-radius: 9px;
+      background: #e1f3ef;
+      color: #075957;
+      font-size: 14px;
+      margin-top: 16px;
+    }
+    .note {
+      font-size: 14px;
+      color: #425978;
+      margin: 13px 0;
+    }
+    .log {
+      border-left: 2px solid #cce7e3;
+      padding: 0 0 17px 18px;
+      margin-left: 5px;
+      position: relative;
+      font-size: 14px;
+    }
+    .log:last-child {
+      padding-bottom: 0;
+    }
+    .log:before {
+      content: '';
+      position: absolute;
+      background: var(--teal);
+      width: 10px;
+      height: 10px;
+      left: -6px;
+      top: 5px;
+      border-radius: 50%;
+      box-shadow: 0 0 0 3px #fff;
+    }
+    .log small {
+      display: block;
+      margin-top: 2px;
+    }
+    .spaced {
+      margin: 14px 0;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 14px;
+      margin: 13px 0;
+    }
+    input:not([type='checkbox']),
+    select,
+    textarea {
+      display: block;
+      width: 100%;
+      font-weight: 400;
+      margin-top: 5px;
+      font-size: 16px;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+    input[type='checkbox'] {
+      width: 17px;
+      height: 17px;
+      vertical-align: middle;
+      accent-color: var(--teal);
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid var(--line);
+      margin: 16px 0;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 10px 20px;
+      font-size: 14px;
+    }
+    dt {
+      color: var(--muted);
+    }
+    dd {
+      margin: 0;
+      font-weight: 600;
+      text-align: right;
+    }
+    .fill {
+      width: 100%;
+      margin-top: 9px;
+    }
+    .filters {
+      margin-top: 18px;
+    }
+    .filters label {
+      margin: 0;
+      flex: 1;
+      min-width: 130px;
+    }
+    .filters select {
+      font-size: 14px;
+      padding: 8px;
+    }
+    details {
+      font-size: 14px;
+      margin: 10px 0;
+    }
+    summary {
+      cursor: pointer;
+      color: #005e5b;
+      font-weight: 600;
+    }
+    @media (max-width: 800px) {
+      .stats,
+      .cols {
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      .split {
+        grid-template-columns: 1fr;
+      }
+      nav > div {
+        gap: 2px;
+      }
+      header span {
+        display: none;
+      }
+      .stat {
+        padding: 12px;
+      }
+      .stat svg {
+        display: none;
+      }
+      header > div {
+        gap: 6px;
+      }
+      nav button {
+        font-size: 13px;
+        padding: 13px 7px;
+      }
+      .card {
+        padding: 16px;
+      }
+      .row {
+        gap: 8px;
+      }
+      header b {
+        font-size: 12px;
+      }
+      main {
+        padding-top: 18px;
+      }
+      .pill {
+        font-size: 11px;
+      }
+      .item {
+        display: block;
+      }
+      .item > span:last-child {
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .test > div {
+        gap: 5px;
+      }
+      .cols {
+        display: block;
+      }
+      .cols > div + div {
+        margin-top: 10px;
+      }
+      .filters label {
+        min-width: 105px;
+      }
+      .filters select {
+        padding: 8px 2px;
+      }
+      .stat {
+        font-size: 13px;
+      }
+      .stat strong {
+        font-size: 25px;
+      }
+      .stats {
+        margin: 15px 0;
+      }
+    }
+    @media (max-width: 500px) {
+      nav svg {
+        display: none;
+      }
+      nav > div {
+        justify-content: space-between;
+      }
+      nav button {
+        padding: 12px 3px;
+        font-size: 12px;
+      }
+      .test {
+        font-size: 12px;
+      }
+      .test b {
+        display: none;
+      }
+      h1 {
+        font-size: 25px;
+      }
+      .stat {
+        padding: 10px;
+      }
+      .item small {
+        font-size: 12px;
+      }
+      .card h2 {
+        font-size: 17px;
+      }
+      header strong {
+        font-size: 17px;
+      }
+      header svg {
+        width: 25px;
+      }
+    }
+  </style>
+  <body>
+    <div class="test">
+      <div>
+        <b>SS-0</b> Simulación local · Solo datos ficticios
+        <button class="link push" data-a="reset">↻ Reiniciar</button>
+      </div>
+    </div>
+    <header>
+      <div>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+          <path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z" />
+          <path d="m7 12 3 3 7-7" /></svg
+        ><strong>SISCAP</strong><span id="area"></span><b id="role" class="push"></b>
+      </div>
+    </header>
+    <nav aria-label="Cambiar vista de demostración"><div id="nav"></div></nav>
+    <main id="main" aria-live="polite"></main>
+    <script>
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const esc = (v) =>
+        String(v).replace(
+          /[&<>"']/g,
+          (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+        );
+      const icons = {
+        sala: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+        nuevo: 'M12 5v14M5 12h14',
+        central: 'M3 4h18v13H3zM8 21h8M12 17v4M6 12l4-4 4 5 4-5',
+        accesos: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2q0-5 8-5t8 5v2',
+        clock: 'M22 12A10 10 0 1 1 2 12a10 10 0 1 1 20 0M12 6v6l4 2',
+        alert: 'M12 3 2 21h20ZM12 10v4M12 17v1',
+      };
+      const ico = (k) =>
+        '<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="' +
+        icons[k] +
+        '"/></svg>';
+      const btn = (a, t, cl = '') =>
+        '<button type="button" data-a="' + a + '" class="' + cl + '">' + t + '</button>';
+      const pill = (s, c = '') => '<span class="pill ' + c + '">' + s + '</span>';
+      const opt = (list, v) =>
+        list.map((x) => '<option ' + (x === v ? 'selected' : '') + '>' + x + '</option>').join('');
+      const clock = (m) =>
+        String(Math.floor(m / 60) % 24).padStart(2, '0') +
+        ':' +
+        String(m % 60).padStart(2, '0') +
+        (m >= 1440 ? ' (+' + Math.floor(m / 1440) + ' d)' : '');
+      const zones = ['Norte', 'Sur', 'Este'],
+        levels = ['Crítica', 'Alta', 'Media', 'Baja'],
+        states = ['Reportado', 'En verificación', 'En atención', 'Resuelto', 'Cerrado'];
+      const tabs = { sala: 'Bandeja', nuevo: 'Nuevo hallazgo', central: 'Central', accesos: 'Permisos' };
+      // Escenario de demostración. Solo se conserva en memoria mientras la página esté abierta.
+      let H, C, logs, now, page, selected, filter, zone, level, msg, paused, snapshot;
+      const by = (id) => [...H, ...C].find((r) => r.id === id);
+      const isH = (r) => r.id.startsWith('H');
+      const status = (r) => (isH(r) ? (r.link ? 'Vinculado' : 'Por verificar') : states[r.state]);
+      const human = (r) => r.person || 'Sin asignar';
+      const stamp = (id, at, txt, role) => ({ id, at, txt, role });
+      function reset() {
+        now = 510;
+        page = 'sala';
+        selected = '';
+        zone = level = 'Todas';
+        filter = -1;
+        msg = '';
+        paused = false;
+        H = [
+          ['H-01', 'Puerta perimetral dañada', 'Norte', 480, 1, 'SS-001'],
+          ['H-02', 'Cerradura forzada en la puerta norte', 'Norte', 484, 1, 'SS-001'],
+          ['H-03', 'Iluminación exterior restablecida', 'Este', 488, 2, 'SS-002'],
+          ['H-04', 'Cable expuesto junto a la entrada', 'Sur', 502, 0, ''],
+          ['H-05', 'Daño en la bisagra de la puerta norte', 'Norte', 508, 2, ''],
+        ].map(([id, title, z, t, p, link]) => ({
+          id,
+          title,
+          z,
+          t,
+          p,
+          link,
+          photo: true,
+          type: 'Infraestructura',
+        }));
+        C = [
+          {
+            id: 'SS-001',
+            title: H[0].title,
+            z: 'Norte',
+            t: 480,
+            p: 1,
+            state: 2,
+            person: 'Equipo Norte',
+            accept: 486,
+            cycle: 1,
+          },
+          {
+            id: 'SS-002',
+            title: 'Falla de iluminación exterior',
+            z: 'Este',
+            t: 488,
+            p: 2,
+            state: 3,
+            person: 'Equipo Este',
+            accept: 493,
+            solved: 505,
+            result: 'Se sustituyó la luminaria y se verificó su funcionamiento.',
+            cycle: 1,
+          },
+        ];
+        logs = [
+          stamp('H-01', 480, 'Reporte recibido', 'Campo'),
+          stamp('SS-001', 482, 'Caso abierto y vinculado a H-01', 'Operador'),
+          stamp('H-02', 484, 'Reporte vinculado a SS-001', 'Operador'),
+          stamp('SS-001', 485, 'Prioridad confirmada y equipo asignado', 'Supervisor'),
+          stamp('SS-001', 486, 'Atención aceptada', 'Equipo Norte'),
+          stamp('H-03', 488, 'Reporte recibido', 'Campo'),
+          stamp('SS-002', 489, 'Caso abierto desde H-03', 'Operador'),
+          stamp('SS-002', 491, 'Verificación y asignación', 'Supervisor'),
+          stamp('SS-002', 493, 'Atención aceptada', 'Equipo Este'),
+          stamp('H-04', 502, 'Posible riesgo crítico', 'Campo'),
+          stamp('SS-002', 505, 'Resolución enviada a revisión', 'Equipo Este'),
+          stamp('H-05', 508, 'Reporte recibido', 'Campo'),
+        ].reverse();
+        render();
+      }
+      function log(id, txt, role) {
+        logs.unshift(stamp(id, now, txt, role));
+      }
+      const timeline = (list) =>
+        list
+          .map(
+            (l) =>
+              '<div class="log"><b>' +
+              esc(l.txt) +
+              '</b><small>' +
+              clock(l.at) +
+              ' · ' +
+              l.id +
+              ' · ' +
+              esc(l.role) +
+              '</small></div>',
+          )
+          .join('') || '<p>Sin cambios en esta selección.</p>';
+      const deadline = (r) => (r.accept ? r.t + [120, 480, 1440, 4320][r.p] : r.t + [5, 15, 30, 60][r.p]);
+      const late = (r) => !(r.state >= 3) && now > deadline(r);
+      function item(r) {
+        const label =
+          r.state >= 3
+            ? status(r)
+            : late(r)
+              ? 'Plazo vencido'
+              : (r.accept ? 'Resolver' : 'Atender') + ' antes de ' + clock(deadline(r));
+        return btn(
+          'open:' + r.id,
+          '<span><span class="code">' +
+            r.id +
+            ' · ' +
+            r.z +
+            ' · ' +
+            clock(r.t) +
+            '</span><b>' +
+            esc(r.title) +
+            '</b><small>' +
+            status(r) +
+            ' · ' +
+            (isH(r) ? 'Prioridad sugerida' : human(r)) +
+            '</small></span><span>' +
+            pill(levels[r.p], ['crit', 'warn', '', 'ok'][r.p]) +
+            '<small style="' +
+            (late(r) ? 'color:#aa2434' : '') +
+            '">' +
+            label +
+            ' ›</small></span>',
+          'item',
+        );
+      }
+      function head(k, t, p) {
+        return '<div><div class="eyebrow">' + k + '</div><h1>' + t + '</h1><p>' + p + '</p></div>';
+      }
+      function list(central) {
+        const scope = (r) =>
+          (zone === 'Todas' || r.z === zone) && (level === 'Todas' || levels[r.p] === level);
+        const h = H.filter((r) => !r.link && scope(r)),
+          cs = C.filter(scope),
+          live = cs.filter((r) => r.state < 4),
+          all = [...h, ...live];
+        const groups = [h, live, all.filter((r) => r.p === 0), all.filter(late)];
+        const rows = filter < 0 ? [...h, ...cs] : groups[filter];
+        const accepted = cs.filter((r) => r.accept),
+          minutes = accepted.length
+            ? Math.round(accepted.reduce((s, c) => s + c.accept - c.t, 0) / accepted.length)
+            : null;
+        const summary = central
+          ? '<section class="card"><div class="eyebrow">Primera atención</div><h2 style="font-size:30px">' +
+            (minutes === null ? 'Pendiente' : minutes + ' min') +
+            '</h2><p>Promedio de los ciclos actuales con aceptación humana en la selección territorial y de prioridad.</p><hr><div class="row head"><span>Casos con aceptación</span><b>' +
+            accepted.length +
+            '</b></div><div class="row head"><span>En espera de validación</span><b>' +
+            cs.filter((r) => r.state === 3).length +
+            '</b></div></section>'
+          : '';
+        const related = (id) => rows.some((r) => r.id === id || r.id === by(id)?.link);
+        return (
+          '<div class="row head">' +
+          head(
+            central ? 'Departamento Central / Supervisión' : 'Sala Situacional / Operación',
+            central ? 'Sala Situacional' : 'Bandeja de atención',
+            central
+              ? 'Seguimiento desde la primera recepción. Vista de consulta.'
+              : 'Revisa los reportes antes de abrir o vincular un caso.',
+          ) +
+          (central
+            ? btn('pause', paused ? 'Reconectar' : 'Simular desconexión')
+            : btn('nuevo', ico('nuevo') + 'Nuevo hallazgo', 'primary')) +
+          '</div>' +
+          (paused && central
+            ? '<div class="notice" style="background:#fff0cf;color:#78420e">Sin conexión · Última vista a las ' +
+              clock(now) +
+              '. Reconecta para recuperar los cambios.</div>'
+            : '') +
+          '<div class="stats">' +
+          ['Por verificar', 'Casos abiertos', 'Prioridad crítica', 'Fuera de plazo']
+            .map((t, i) =>
+              btn(
+                'filter:' + i,
+                ico(['sala', 'central', 'alert', 'clock'][i]) +
+                  t +
+                  '<strong>' +
+                  groups[i].length +
+                  '</strong>',
+                'stat ' + (i > 1 ? 'red ' : '') + (filter === i ? 'on' : ''),
+              ),
+            )
+            .join('') +
+          '</div>' +
+          '<div class="split"><section class="card"><div class="row head"><h2>Hallazgos y casos</h2>' +
+          btn('clean', 'Limpiar filtros', 'link') +
+          '</div><div class="row filters"><label>Territorio<select id="territory">' +
+          opt(['Todas', ...zones], zone) +
+          '</select></label><label>Prioridad<select id="priority">' +
+          opt(['Todas', ...levels], level) +
+          '</select></label></div><p class="note">' +
+          h.length +
+          ' pendientes · ' +
+          live.filter((x) => !x.person).length +
+          ' casos sin asignar · ' +
+          live.filter((x) => x.state === 3).length +
+          ' por validar · ' +
+          cs.filter((x) => x.state === 4).length +
+          ' cerrados</p>' +
+          (rows
+            .sort((a, b) => (a.state === 4) - (b.state === 4) || a.p - b.p || a.t - b.t)
+            .map(item)
+            .join('') || '<p>Sin registros para esta selección.</p>') +
+          '</section>' +
+          '<aside>' +
+          summary +
+          '<section class="card"><div class="row head"><h2>Últimos cambios</h2>' +
+          pill((paused && central ? 'Pausa ' : 'Simulado ') + clock(now), paused && central ? 'warn' : 'ok') +
+          '</div><div class="spaced"></div>' +
+          timeline(logs.filter((l) => related(l.id)).slice(0, 6)) +
+          '</section><section class="card"><h3>Cómo leer los totales</h3><p class="note">Prioridad crítica y fuera de plazo incluyen hallazgos pendientes y casos abiertos. Cada reporte vinculado se cuenta solo dentro de su caso.</p></section></aside></div>'
+        );
+      }
+      function form() {
+        return (
+          head(
+            'Campo / Reportante',
+            'Nuevo hallazgo',
+            'Utiliza el ejemplo. La maqueta no solicita archivos, ubicación real ni datos personales.',
+          ) +
+          '<div class="split"><form class="card" id="report"><h2>Información observada</h2><div class="cols"><label>Territorio<select name="z">' +
+          opt(zones) +
+          '</select></label><label>Tipo<select name="type">' +
+          opt(['Infraestructura', 'Eléctrico', 'Vial', 'Seguridad']) +
+          '</select></label></div><label>Descripción breve<input name="title" required maxlength="80" value="Puerta lateral sin seguro"></label><label>Referencia del lugar<input name="ref" required maxlength="80" value="Acceso lateral del edificio"></label><label>Detalle<textarea name="text" required maxlength="350">La puerta permanece abierta luego de la ronda.</textarea></label><label><input type="checkbox" name="risk" checked> Posible riesgo crítico</label><label><input type="checkbox" name="photo" checked> Adjuntar fotografía de ejemplo</label><label><input type="checkbox" name="gps"> Simular ubicación GPS autorizada</label><button class="primary fill">Registrar hallazgo</button></form><aside class="card"><div class="eyebrow">Recepción en Sala</div><h2 class="spaced">Qué ocurre al registrar</h2><p>Se entrega un código al reportante. Sala y Central reciben el pendiente simultáneamente.</p><hr><p>La prioridad es preliminar. Sala decide si abre otro caso o vincula el reporte a uno existente.</p></aside></div>'
+        );
+      }
+      function permissions() {
+        return (
+          head(
+            'Central / Usuarios',
+            'Permisos de Sala',
+            'Vista previa de perfiles. Solo ADMIN podrá delegar con motivo y vigencia.',
+          ) +
+          '<div class="split"><section class="card"><h2>Alcance de la cuenta ficticia</h2><label>Perfil<select id="profile">' +
+          opt([
+            'Reportante SS',
+            'Operador SS',
+            'Supervisor SS',
+            'Gestor Central',
+            'Observador actual',
+            'Operador DPP',
+            'ADMIN',
+          ]) +
+          '</select></label><label id="zlabel">Territorio<select>' +
+          opt(zones) +
+          '</select></label><div id="preview" class="notice"></div><div id="extra"><label><input type="checkbox"> Consulta de evidencias privadas</label><label><input type="checkbox"> Escalamiento con motivo</label></div><hr><p>Demostración de lectura. No se crean usuarios ni se conceden permisos.</p></section><aside class="card"><h2>Protección de accesos</h2><p class="note">El servidor comprobará el perfil, la cuenta, la vigencia y el territorio antes de entregar datos o aceptar una acción.</p><hr><p>Las operaciones en Sala no habilitan cambios sobre turnos o movimientos de DPP.</p></aside></div>'
+        );
+      }
+      function profile() {
+        let i = $('profile').selectedIndex;
+        $('preview').textContent = [
+          'Registra y consulta sus propios reportes.',
+          'Verifica y vincula. Solo atiende los casos que tiene asignados.',
+          'Confirma prioridad, asigna, devuelve, cierra y reabre con motivo.',
+          'Supervisa, consulta tiempos e historial. Los permisos adicionales se delegan por separado.',
+          'Conserva el monitoreo autorizado de DPP sin acceso a expedientes de Sala.',
+          'Conserva sus operaciones de DPP sin acceso a expedientes de Sala.',
+          'Administra accesos. No recibe atribuciones sobre casos por defecto.',
+        ][i];
+        $('zlabel').hidden = i > 3;
+        $('extra').hidden = i !== 3;
+      }
+      function actions(r) {
+        const reason =
+          '<label>Motivo obligatorio<textarea id="reason" maxlength="180" required placeholder="Ejemplo ficticio de la decisión"></textarea></label>';
+        const options = C.filter((c) => c.z === r.z && c.state < 3);
+        let body = '';
+        if (isH(r)) {
+          body =
+            '<p class="note">Revisa los reportes de la misma zona antes de decidir.</p>' +
+            btn('create', 'Abrir caso desde el reporte', 'primary fill');
+          if (options.length)
+            body +=
+              '<hr><label>Posible coincidencia<select id="match">' +
+              options
+                .map((c) => '<option value="' + c.id + '">' + c.id + ' · ' + esc(c.title) + '</option>')
+                .join('') +
+              '</select></label>' +
+              btn('join', 'Vincular al caso elegido', 'fill');
+        } else if (r.state === 0) body = btn('verify', 'Iniciar verificación', 'primary fill');
+        else if (r.state === 1 && !r.person)
+          body =
+            '<label>Prioridad confirmada<select id="severity">' +
+            opt(levels, levels[r.p]) +
+            '</select></label><label>Responsable<select id="assignee">' +
+            opt(['Equipo ' + r.z, 'Guardia ' + r.z]) +
+            '</select></label>' +
+            btn('assign', 'Confirmar y asignar', 'primary fill');
+        else if (r.state === 1) body = btn('accept', 'Aceptar atención', 'primary fill');
+        else if (r.state === 2)
+          body =
+            '<p class="note">Formato de intervención · v1</p><label>Actuación<textarea id="work" required maxlength="180">Se inspeccionó y corrigió la falla.</textarea></label><label>Resultado<select id="result"><option>Servicio restablecido</option><option>Riesgo controlado</option></select></label><label>Observaciones<input id="obs" required maxlength="120" value="Verificación en sitio"></label>' +
+            btn('solve', 'Marcar como resuelto', 'primary fill');
+        else
+          body =
+            reason +
+            (r.state === 3
+              ? btn('close', 'Validar y cerrar', 'primary fill') +
+                btn('return', 'Devolver a atención', 'fill')
+              : btn('reopen', 'Reabrir caso', 'primary fill'));
+        return (
+          '<section class="card"><div class="eyebrow">Acción de ' +
+          actor(r) +
+          '</div><h2 class="spaced">' +
+          (isH(r)
+            ? 'Clasificar hallazgo'
+            : [
+                'Verificar reporte',
+                r.person ? 'Confirmar atención' : 'Asignar responsable',
+                'Documentar respuesta',
+                'Revisar solución',
+                'Caso cerrado',
+              ][r.state]) +
+          '</h2>' +
+          body +
+          '</section>'
+        );
+      }
+      function actor(r) {
+        return isH(r) || r.state === 0
+          ? 'Operador'
+          : r.state === 2 || (r.state === 1 && r.person)
+            ? 'Operador asignado'
+            : 'Supervisor';
+      }
+      function detail(r, central) {
+        const hs = isH(r) ? [r] : H.filter((x) => x.link === r.id);
+        const trail = logs.filter((l) => l.id === r.id || hs.some((x) => x.id === l.id));
+        return (
+          btn('back', '← ' + (central ? 'Volver a Central' : 'Volver a la bandeja'), 'link') +
+          '<div class="row head">' +
+          head(
+            (central ? 'Central' : 'Sala') + ' / ' + r.id,
+            r.title ? esc(r.title) : r.id,
+            r.z + ' · ' + (isH(r) ? 'Hallazgo pendiente' : 'Ciclo ' + r.cycle + ' · ' + human(r)),
+          ) +
+          '<div>' +
+          pill(status(r), 'activecase') +
+          ' ' +
+          pill(levels[r.p], ['crit', 'warn', '', 'ok'][r.p]) +
+          '</div></div>' +
+          '<div class="split"><div><section class="card"><h2>Hallazgos · ' +
+          hs.length +
+          '</h2>' +
+          hs
+            .map(
+              (h) =>
+                '<hr><span class="code">' +
+                h.id +
+                ' · ' +
+                clock(h.t) +
+                ' · ' +
+                h.type +
+                '</span><h3>' +
+                esc(h.title) +
+                '</h3><p>' +
+                esc(h.ref || '') +
+                ' ' +
+                esc(h.text || '') +
+                '</p><small>' +
+                (h.photo ? 'Fotografía privada · Acceso restringido' : 'Sin archivos') +
+                (h.gps ? ' · GPS protegido' : '') +
+                '</small>',
+            )
+            .join('') +
+          (r.result ? '<hr><h3>Última respuesta · v1</h3><p>' + esc(r.result) + '</p>' : '') +
+          '</section><section class="card"><h2>Historial de actuaciones</h2><div class="spaced"></div>' +
+          timeline(trail) +
+          '</section></div>' +
+          '<aside>' +
+          (central
+            ? '<section class="card"><div class="eyebrow">Gestor Central</div><h2 class="spaced">Supervisión de Sala</h2><p>Consulta autorizada. La asignación, la resolución y el cierre corresponden al equipo de Sala.</p></section>'
+            : actions(r)) +
+          '<section class="card"><h2>Tiempos del ciclo</h2><dl><dt>Inicio</dt><dd>' +
+          clock(r.t) +
+          '</dd>' +
+          ['accept', 'solved', 'closed']
+            .map(
+              (key, i) =>
+                '<dt>' +
+                ['Primera atención', 'Resolución', 'Cierre'][i] +
+                '</dt><dd>' +
+                (r[key] != null ? r[key] - r.t + ' min' : 'Pendiente') +
+                '</dd>',
+            )
+            .join('') +
+          '</dl>' +
+          (r.state >= 3
+            ? ''
+            : pill((late(r) ? 'Vencido · ' : 'Objetivo · ') + clock(deadline(r)), late(r) ? 'crit' : 'ok')) +
+          '</section></aside></div>'
+        );
+      }
+      // Al pausar Central, mostrar su última instantánea y mantener la actividad de Sala.
+      function render() {
+        let central = page === 'central',
+          live;
+        if (central && paused) {
+          live = { H, C, logs, now };
+          ({ H, C, logs, now } = snapshot);
+        }
+        let r = by(selected);
+        $('area').textContent = central || page === 'accesos' ? 'Departamento Central' : 'Sala Situacional';
+        $('role').textContent =
+          'Demo · ' +
+          (central
+            ? 'Gestor Central'
+            : page === 'accesos'
+              ? 'ADMIN'
+              : page === 'nuevo'
+                ? 'Reportante'
+                : r
+                  ? actor(r)
+                  : 'Operador');
+        $('nav').innerHTML = Object.keys(tabs)
+          .map((k) => btn(k, ico(k) + tabs[k], page === k ? 'active' : ''))
+          .join('');
+        $('main').innerHTML =
+          (msg ? '<div class="notice" style="margin:0 0 18px">' + esc(msg) + '</div>' : '') +
+          (r
+            ? detail(r, central)
+            : page === 'nuevo'
+              ? form()
+              : page === 'accesos'
+                ? permissions()
+                : list(central));
+        if (central && paused && r)
+          $('main').insertAdjacentHTML(
+            'afterbegin',
+            '<p class="notice">Sin conexión · Datos a las ' + clock(now) + '</p>',
+          );
+        if (live) ({ H, C, logs, now } = live);
+        if (page === 'accesos') profile();
+        msg = '';
+        window.scrollTo(0, 0);
+      }
+      function clear() {
+        selected = '';
+        filter = -1;
+        zone = level = 'Todas';
+      }
+      document.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const f = new FormData(e.target);
+        if (['title', 'text', 'ref'].some((k) => !f.get(k).trim())) {
+          alert('Completa los campos con datos de ejemplo.');
+          return;
+        }
+        const id = 'H-' + String(H.length + 1).padStart(2, '0');
+        H.unshift({
+          id,
+          title: f.get('title'),
+          z: f.get('z'),
+          type: f.get('type'),
+          ref: f.get('ref'),
+          text: f.get('text'),
+          photo: f.has('photo'),
+          gps: f.has('gps'),
+          t: ++now,
+          p: f.has('risk') ? 0 : 2,
+          link: '',
+        });
+        log(id, 'Hallazgo recibido', 'Campo');
+        clear();
+        page = 'sala';
+        msg =
+          id +
+          ' registrado. Abre Central para comprobar la recepción o selecciona el hallazgo para clasificarlo.';
+        render();
+      });
+      document.addEventListener('change', (e) => {
+        if (e.target.id === 'profile') return profile();
+        if (e.target.id === 'territory') zone = e.target.value;
+        else if (e.target.id === 'priority') level = e.target.value;
+        else return;
+        render();
+      });
+      document.addEventListener('click', (e) => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (!a) return;
+        if (a === 'reset') return reset();
+        if (tabs[a]) {
+          clear();
+          page = a;
+        } else if (a === 'clean') clear();
+        else if (a === 'pause') {
+          paused = !paused;
+          if (paused) snapshot = structuredClone({ H, C, logs, now });
+          else msg = 'Vista recuperada. Se incluyen los cambios guardados durante la desconexión.';
+        } else if (a.startsWith('filter:')) filter = filter === +a.slice(7) ? -1 : +a.slice(7);
+        else if (a.startsWith('open:')) selected = a.slice(5);
+        else if (a === 'back') selected = '';
+        else if (selected && page === 'sala') {
+          const r = by(selected),
+            role = actor(r),
+            reason = $('reason')?.value.trim();
+          for (const id of ['reason', 'work', 'obs']) {
+            const el = $(id);
+            if (el && !el.value.trim()) {
+              el.focus();
+              el.setCustomValidity('Completa el campo con datos ficticios.');
+              el.reportValidity();
+              el.oninput = () => el.setCustomValidity('');
+              return;
+            }
+          }
+          now += a === 'solve' ? 10 : 1;
+          if (a === 'create') {
+            selected = 'SS-' + String(C.length + 1).padStart(3, '0');
+            r.link = selected;
+            C.unshift({ id: selected, t: r.t, title: r.title, z: r.z, p: r.p, state: 0, cycle: 1 });
+            log(selected, 'Caso abierto desde ' + r.id, role);
+          } else if (a === 'join') {
+            const c = by($('match').value);
+            r.link = c.id;
+            if (c.cycle === 1) c.t = Math.min(c.t, r.t);
+            selected = c.id;
+            log(r.id, 'Vinculado a ' + c.id, role);
+          } else if (a === 'verify') {
+            r.state = 1;
+            log(r.id, 'Verificación iniciada', role);
+          } else if (a === 'assign') {
+            r.p = $('severity').selectedIndex;
+            r.person = $('assignee').value;
+            log(r.id, 'Prioridad ' + levels[r.p] + ' · Asignación a ' + r.person, role);
+          } else if (a === 'accept') {
+            r.state = 2;
+            r.accept = now;
+            log(r.id, 'Atención aceptada', r.person);
+          } else if (a === 'solve') {
+            r.state = 3;
+            r.solved = now;
+            r.result = [$('work').value, $('result').value, $('obs').value].join(' · ');
+            log(r.id, 'Resolución enviada · ' + r.result, r.person);
+          } else if (a === 'close') {
+            r.state = 4;
+            r.closed = now;
+            log(r.id, 'Cierre validado · ' + reason, role);
+          } else if (a === 'return') {
+            r.state = 2;
+            delete r.solved;
+            log(r.id, 'Devuelto · ' + reason, role);
+          } else if (a === 'reopen') {
+            r.cycle++;
+            r.t = now;
+            r.state = 1;
+            for (const key of ['accept', 'solved', 'closed', 'result', 'person']) delete r[key];
+            log(r.id, 'Reapertura · ' + reason, role);
+          }
+          msg =
+            'Cambio registrado en la simulación. La función indicada arriba corresponde al siguiente paso.';
+        }
+        render();
+      });
+      reset();
+    </script>
+  </body>
+</html>

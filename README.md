@@ -17,7 +17,29 @@ Aplicación web para el control de acceso, materiales y visitantes en puntos de 
 
 El [Departamento Central](docs/central.md) está disponible en `/dept/central` para ADMIN y GESTOR_CENTRAL. Incluye resumen en vivo, filtros combinados, movimientos, turnos, eventos, auditoría y gestión de accesos. El [modelo departamental](docs/modelo-departamental.md) conserva las identidades globales y el bloqueo por punto. DPP y Sala Situacional mantienen sus rutas.
 
-La API requiere la migración `0005_cuentas`. El [directorio de usuarios y permisos](docs/cuentas.md) está disponible en Central para ADMIN. ADMIN puede delegar la gestión a GESTOR_CENTRAL. Los usuarios con tokens anteriores necesitan iniciar sesión de nuevo para entrar a Central.
+[SS-13](docs/ss-13.md) reúne la auditoría, las pruebas en Linux, la validación aislada del respaldo y el plan de cambio y retorno. Conserva la revisión `0010_control_guardia`. El ensayo ficticio usa localhost:15188.
+
+[SS-12](docs/ss-12.md) integra el Centro de mando operacional de Central con los eventos, las alertas de guardia y los indicadores de Sala. Ensayo Linux en localhost:15187, sin migración adicional.
+
+[SS-11](docs/ss-11.md) incorpora plazos por territorio, escalamiento de guardias, justificaciones, acciones verificadas, avisos optativos e informes mensuales. El ensayo Linux usa localhost:15186 y la migración `0010_control_guardia`.
+
+[SS-10](docs/ss-10.md) incorpora alertas por demora de recepción de guardias, tiempos por territorio e informes auditados en PDF y Excel para Sala y Central. El paquete Linux usa el puerto local 15185 y la revisión existente `0009_relevos_ss`.
+
+[SS-9](docs/ss-9.md) incorpora relevos de guardia entre supervisores de Sala, comparación de novedades y monitoreo en Central. Usa la revisión aditiva `0009_relevos_ss`. El paquete de ensayo para Linux utiliza el puerto local 15184.
+
+[SS-8](docs/ss-8.md) añade búsqueda avanzada de hallazgos y casos en Sala y Central. Permite abrir los expedientes desde los indicadores del tablero ejecutivo. Mantiene la revisión `0008_envios_ss`.
+
+[SS-7](docs/ss-7.md) habilita la captura sin conexión para reportantes de campo, sincronización de pendientes, revisión de posibles duplicados y tablero ejecutivo en Central. Conserva la revisión `0008_envios_ss`.
+
+[SS-6](docs/ss-6.md) incorpora seguimiento de solicitudes entre Central y Sala, acuses, respuestas, avisos de próximos vencimientos y vistas personalizadas. Conserva la revisión `0008_envios_ss`.
+
+[SS-5](docs/ss-5.md) incorpora avisos por WhatsApp y correo, informes programados e historial en Central. Las salidas externas están desactivadas por defecto.
+
+[SS-4](docs/ss-4.md) añade a Sala y Central análisis por territorio, mapa agregado, exportación PDF y Excel, formatos versionados y alertas internas de vencimiento.
+
+El [tablero SS-3](docs/ss-3.md) en `/dept/central/sala` permite al gestor autorizado monitorear los expedientes de Sala y solicitar intervención con motivo.
+
+La API requiere todas las migraciones hasta `0010_control_guardia`. [SS-2](docs/ss-2.md) incorpora la gestión de Sala en `/dept/sala-situacional/gestion`, con reportes, atención, fotos privadas y acceso por territorio. [SS-1](docs/ss-1.md) añade el backend de expedientes y la supervisión de Sala en tiempo real desde Central. El [directorio de usuarios y permisos](docs/cuentas.md) está disponible en Central para ADMIN. ADMIN puede delegar la gestión a GESTOR_CENTRAL. Los usuarios con tokens anteriores necesitan iniciar sesión de nuevo para entrar a Central.
 
 **Rutas por cuenta.** El portal público ofrece las tres entradas conocidas. Tras iniciar sesión, la API identifica el departamento de la cuenta y entrega el catálogo completo únicamente a los perfiles de Central. Los nuevos departamentos operativos utilizan `/dept/<id>` y las mismas páginas de turnos, movimientos y consultas. El operador puede entrar directamente por `/login`. Las rutas cortas de DPP siguen disponibles.
 
@@ -62,7 +84,7 @@ flowchart LR
     Inicio --> Archivos
 ```
 
-El proxy redirige HTTP a HTTPS, limita los intentos de inicio de sesión y entrega los eventos de `/api/consolidacion/stream` sin almacenamiento intermedio. Solo se publican los puertos 80 y 443. Cada suscripción SSE usa una conexión de escucha adicional a las de consulta. Dimensionar PostgreSQL para el número de paneles abiertos y procesos.
+El proxy redirige HTTP a HTTPS, limita los intentos de inicio de sesión y entrega los eventos de `/api/consolidacion/stream`, `/api/central/ss/stream` y `/api/central/ss/mando/stream` sin almacenamiento intermedio. Solo se publican los puertos 80 y 443. Cada suscripción SSE usa una conexión de escucha adicional a las de consulta. Dimensionar PostgreSQL para el número de paneles abiertos y procesos.
 
 | Departamento inicial | Operación y permisos |
 |---|---|
@@ -102,9 +124,9 @@ Para respaldar, suspender las escrituras y ejecutar `./scripts/backup.sh ./backu
 
 ## Pruebas y migraciones
 
-GitHub Actions ejecuta Ruff, Mypy y pytest con PostgreSQL 15. Exige al menos 70 % de cobertura de líneas en **cada** paquete de API, CRUD y núcleo. También ejecuta TypeScript, Vitest y la compilación de Vite. Un trabajo independiente construye las imágenes, migra una base desechable y prueba HTTPS, la interfaz, SSE, la importación concurrente entre dos instancias y la creación del respaldo.
+GitHub Actions ejecuta Ruff, Mypy y pytest con PostgreSQL 15. Exige al menos 70 % de cobertura de líneas en **cada** paquete de API, CRUD, núcleo y Sala. También ejecuta TypeScript, Vitest y la compilación de Vite. Un trabajo independiente construye las imágenes, migra una base desechable y prueba HTTPS, la interfaz, SSE, la importación concurrente entre dos instancias y la creación del respaldo.
 
-Desde `frontend/` con Node.js 20
+Desde `frontend/` con Node.js 24.15 o posterior de la rama 24
 
 ```bash
 npm ci

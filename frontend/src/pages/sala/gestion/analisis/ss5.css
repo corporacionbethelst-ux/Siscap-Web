@@ -1,0 +1,45 @@
+:is(.central, .ss2) .ss4 .ss5 {
+  & .ss5-grid,
+  & .ss5-campos {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(min(355px, 100%), 1fr));
+  }
+  & .ss5-campos {
+    grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+    margin-bottom: 12px;
+  }
+  & .ss5-opt {
+    margin: 14px 0;
+  }
+  & .ss5-item {
+    border-top: 1px solid var(--borde);
+    padding: 12px 0;
+    overflow-wrap: anywhere;
+  }
+  & .ss5-modo,
+  & .ss5-estado {
+    background: #e0f3ef;
+    color: #07645e;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  & .ss5-estado {
+    padding: 6px 10px;
+  }
+  & [data-estado='incierto'],
+  & [data-estado='fallido'],
+  & [data-estado='reintento'] {
+    color: #97420a;
+    background: #fff0dc;
+  }
+  & summary {
+    cursor: pointer;
+    color: #216698;
+    font-size: 13px;
+  }
+  & section {
+    min-width: 0;
+  }
+}

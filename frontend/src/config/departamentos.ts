@@ -15,6 +15,9 @@ export interface Area {
 
 export const DPP = '/dept/proteccion-prevencion';
 export const SALA = '/dept/sala-situacional';
+export const GESTION_SS = SALA + '/gestion';
+export const gestionaSala = (u: User) =>
+  u.departamento.codigo === 'SS' && ['REPORTANTE_SS', 'OPERADOR_SS', 'SUPERVISOR_SS'].includes(u.rol);
 export const CENTRAL = '/dept/central';
 
 export const modulos = [
@@ -51,6 +54,7 @@ export function rutaArea(area: Area) {
 export const esCentral = (rol?: string) => rol === 'ADMIN' || rol === 'GESTOR_CENTRAL';
 
 export function inicio(user: User) {
+  if (gestionaSala(user)) return GESTION_SS;
   if (user.rol === 'GESTOR_CENTRAL') return CENTRAL;
   if (user.rol === 'OBSERVADOR_SALA') return SALA;
   return rutaArea(user.departamento);
@@ -60,8 +64,10 @@ export function permite(user: User, ruta: string) {
   const [, prefijo, id, pagina] = ruta.split('/');
   if (prefijo !== 'dept') return false;
   const raiz = '/dept/' + id;
+  if (raiz === CENTRAL && pagina === 'sala' && user.rol !== 'GESTOR_CENTRAL') return false;
   if (raiz === CENTRAL && pagina === 'usuarios' && user.rol !== 'ADMIN') return false;
   if (raiz === CENTRAL) return esCentral(user.rol) && !ruta.slice(CENTRAL.length + 1).includes('/');
+  if (ruta === GESTION_SS) return gestionaSala(user);
   if (raiz === SALA) return !pagina && (user.rol === 'ADMIN' || user.rol === 'OBSERVADOR_SALA');
   if (user.rol !== 'ADMIN' && user.rol !== 'OPERADOR') return false;
   if (pagina && !/^[a-z-]+$/.test(pagina)) return false;

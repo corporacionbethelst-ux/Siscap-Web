@@ -114,3 +114,9 @@
     }
   }
 }
+.central .directorio .alcance-ss {
+ margin-top:14px;
+ & h3 {font-weight:650;margin:15px 0 6px}
+ & small {display:block;margin:6px 0;color:var(--sub)}
+ & .permiso-ss {display:flex;align-items:center;gap:8px;justify-content:space-between;margin-bottom:10px;font-size:13px}
+}

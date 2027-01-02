@@ -1,0 +1,95 @@
+:is(.central, .ss2) .ss4 {
+  & .ss10-tiempo {
+    padding: 8px 11px;
+    border-radius: 9px;
+    background: #eff5fa;
+    color: #234561;
+    font-size: 13px;
+  }
+  & .ss10-tiempo.ss10-demora,
+  & .ss10-tiempo.ss10-tarde {
+    background: #fff0ed;
+    color: #aa3023;
+  }
+  & .ss10-tiempo.ss10-proximo {
+    background: #fff2cf;
+    color: #87440c;
+  }
+  & .ss10-tiempo.ss10-a_tiempo {
+    background: #e1f5ee;
+    color: #046659;
+  }
+  & .ss10-tiempo small {
+    color: inherit;
+  }
+
+  & .ss10-cifras,
+  & .ss10-zonas {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(172px, 100%), 1fr));
+  }
+  & .ss10-cifras > div {
+    background: #16344f;
+    color: #e1ebf4;
+    border-radius: 12px;
+    padding: 14px;
+    font-size: 13px;
+  }
+  & .ss10-cifras > div.ss10-riesgo {
+    background: #883524;
+  }
+  & .ss10-cifras b {
+    display: block;
+    font-size: 23px;
+    color: white;
+    margin: 5px 0;
+  }
+  & .ss10-cifras small {
+    color: #eef4fa;
+  }
+  & .ss10-zonas {
+    margin: 12px 0;
+  }
+  & .ss10-zonas button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    text-align: left;
+    padding: 14px;
+    overflow-wrap: anywhere;
+  }
+  & .ss10-zonas small,
+  & .ss10-barra {
+    grid-column: 1/-1;
+  }
+  & .ss10-barra {
+    height: 7px;
+    background: #dce6ec;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  & .ss10-barra i {
+    display: block;
+    height: 100%;
+    background: #008177;
+  }
+  & .ss10-detalle {
+    scroll-margin-top: 84px;
+  }
+  @media (max-width: 560px) {
+    & .ss10-cifras {
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    & .ss10-cifras > div:last-child {
+      grid-column: 1/-1;
+    }
+    & .ss10-cifras > div {
+      padding: 10px;
+    }
+    & .ss10 .ss4-filtros {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 10px;
+    }
+  }
+}

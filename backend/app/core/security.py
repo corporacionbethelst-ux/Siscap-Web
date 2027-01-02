@@ -23,7 +23,8 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="api/auth/login")
 #   GESTOR_CENTRAL  : gestión y consolidación a través de las rutas centrales
 # ============================================================
 GESTOR = "GESTOR_CENTRAL"
-ROLES_VALIDOS = {"ADMIN", "OPERADOR", "OBSERVADOR_SALA", GESTOR}
+ROLES_SS = frozenset({"REPORTANTE_SS", "OPERADOR_SS", "SUPERVISOR_SS"})
+ROLES_VALIDOS = {*ROLES_SS, "ADMIN", "OPERADOR", "OBSERVADOR_SALA", GESTOR}
 ROL_OPERATIVO = "OPERADOR"
 ROL_SALA = "OBSERVADOR_SALA"
 
@@ -63,6 +64,7 @@ def perfil_valido(usuario, area):
         and area.estado == "activo"
         and (
             (usuario.rol == "ADMIN" and area.tipo == "operativo")
+            or (usuario.rol in ROLES_SS and area.codigo == "SS" and area.tipo == "observacion")
             or (usuario.rol and usuario.rol == rol_departamento(area))
         )
     )
@@ -143,6 +145,8 @@ def require_dept_access(
 def get_current_user(
     request: Request, usuario: Usuario = Depends(autenticar), db: Session = Depends(get_db)
 ) -> Usuario:
+    if usuario.rol in ROLES_SS:
+        raise HTTPException(403, "Este perfil solo opera en la gestión de Sala")
     if usuario.rol == GESTOR:
         raise HTTPException(403, "El gestor opera mediante las rutas centrales")
     if usuario.rol == ROL_SALA:
