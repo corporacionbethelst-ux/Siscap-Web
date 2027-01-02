@@ -17,6 +17,8 @@ Aplicación web para el control de acceso, materiales y visitantes en puntos de 
 
 El [Departamento Central](docs/central.md) está disponible en `/dept/central` para ADMIN y GESTOR_CENTRAL. Incluye resumen en vivo, filtros combinados, movimientos, turnos, eventos, auditoría y gestión de accesos. El [modelo departamental](docs/modelo-departamental.md) conserva las identidades globales y el bloqueo por punto. DPP y Sala Situacional mantienen sus rutas.
 
+[SS-14](docs/ss-14.md) documenta la candidata de publicación, el ensayo de cambio y retorno con DPP, y la comprobación conjunta de archivos y PostgreSQL sin conectar con sistemas en servicio.
+
 [SS-13](docs/ss-13.md) reúne la auditoría, las pruebas en Linux, la validación aislada del respaldo y el plan de cambio y retorno. Conserva la revisión `0010_control_guardia`. El ensayo ficticio usa localhost:15188.
 
 [SS-12](docs/ss-12.md) integra el Centro de mando operacional de Central con los eventos, las alertas de guardia y los indicadores de Sala. Ensayo Linux en localhost:15187, sin migración adicional.

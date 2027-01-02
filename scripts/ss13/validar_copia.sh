@@ -6,12 +6,26 @@ inicio=$SECONDS
 fallar() { echo "DETENIDO. $*" >&2; exit 1; }
 trap 'if (( BASH_SUBSHELL == 0 )); then fallar "No se completó la etapa $etapa. No autorizar el cambio."; fi' ERR
 etapa=preparacion
+raiz=$(cd -- "$(dirname -- "$0")" && pwd)
+manifiesto=''
+if [[ $# == 2 && $1 == --juego ]]; then
+    manifiesto=$2
+    bash "$raiz/verificar_respaldo.sh" "$manifiesto"
+    nombre=${manifiesto##*/}
+    sello=${nombre#checksums_}
+    sello=${sello%.sha256}
+    carpeta=$(dirname -- "$manifiesto")
+    adjuntos="$carpeta/siscap_uploads_$sello.tar.gz"
+    set -- "$carpeta/siscap_db_$sello.dump"
+fi
 [[ $# == 1 && -f $1 && -r $1 ]] || fallar 'Uso: bash validar_copia.sh "/ruta/a/copia.dump"'
 [[ $(head -c 5 -- "$1") == PGDMP ]] || fallar 'Se requiere un respaldo Custom de PostgreSQL (PGDMP).'
 contexto=$(docker context inspect --format '{{(index .Endpoints "docker").Host}}')
 [[ $contexto == unix://* && ${DOCKER_HOST:-unix://} == unix://* ]] || fallar 'Se requiere Docker local.'
-raiz=$(cd -- "$(dirname -- "$0")" && pwd)
-if [[ -f $raiz/ensayo.py && -d $raiz/wheels ]]; then
+if [[ -f $raiz/Dockerfile.ss14 && -d $raiz/wheels ]]; then
+    imagen=$(tar -C "$raiz" -cf - Dockerfile.ss14 backend/app backend/migrations backend/alembic.ini backend/requirements.txt wheels |
+        docker build -q -f Dockerfile.ss14 -)
+elif [[ -f $raiz/ensayo.py && -d $raiz/wheels ]]; then
     # Lista explícita de archivos para que ningún respaldo viaje al constructor.
     imagen=$(tar -C "$raiz" -cf - Dockerfile backend/app backend/migrations backend/alembic.ini backend/requirements.txt wheels web ensayo.py | docker build -q -)
 else
@@ -104,6 +118,43 @@ WHERE e.id IS NULL OR a.contenido IS NULL OR octet_length(a.contenido)<>e.bytes 
 SQL
 )
 [[ $errores == 0 ]] || fallar 'Hay evidencias incompletas o dañadas.'
+if [[ -n $manifiesto ]]; then
+    etapa=secuencias
+    # Los identificadores seriales crecientes deben poder avanzar sin reutilizar datos.
+    secuencias=$(sql ss13_copia <<'SQL'
+BEGIN READ ONLY;
+SELECT format('SELECT COALESCE((SELECT max(%I) FROM public.%I) < (SELECT last_value::numeric + CASE WHEN is_called THEN %s ELSE 0 END FROM %s), true)',
+              a.attname, c.relname, s.seqincrement, s.seqrelid::regclass)
+FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid
+JOIN pg_sequence s ON s.seqrelid=pg_get_serial_sequence(format('public.%I', c.relname), a.attname)::regclass
+WHERE c.relnamespace='public'::regnamespace AND c.relkind='r'
+AND a.attnum>0 AND NOT a.attisdropped AND s.seqincrement>0
+\gexec
+COMMIT;
+SQL
+)
+    [[ -n $secuencias && -z $(grep -vx t <<<"$secuencias" || true) ]] || fallar 'Revisar secuencias antes de abrir escrituras.'
+    etapa=adjuntos
+    lector="$raiz/../ss14/adjuntos.py"
+    if [[ -f $raiz/Dockerfile.ss14 ]]; then lector="$raiz/adjuntos.py"; fi
+    # Enviar solo la referencia relativa y el tamaño. Solo se escribe en tmpfs.
+    referencias=$(sql ss13_copia <<'SQL'
+SELECT CASE WHEN count(*)=count(DISTINCT ruta) THEN coalesce(json_object_agg(ruta, kb), '{}'::json)
+            ELSE 'null'::json END FROM (
+    SELECT 'pending/' || id || lower(substring(nombre from '[.][a-zA-Z0-9]+$')) AS ruta, tamano_kb AS kb
+    FROM importaciones_pendientes
+    UNION ALL
+    SELECT CASE WHEN estado IN ('COMPLETADO','PARCIAL') THEN 'processed/' ELSE 'failed/' END
+           || regexp_replace(ruta_archivo, '^.*/', ''), tamano_archivo_kb
+    FROM importacion_logs
+) archivos;
+SQL
+)
+    codigo=$(cat "$lector")
+    { printf '%s\n' "$referencias"; cat -- "$adjuntos"; } |
+        docker run --network none --rm -i --read-only --tmpfs /tmp:mode=1777,nosuid,nodev,noexec \
+        --cap-drop ALL --security-opt no-new-privileges "$imagen" python -B -c "$codigo"
+fi
 echo '3/4 Esquema, sesiones, movimientos y evidencias correctos. Ensayando retorno.'
 etapa=retorno
 restaurar ss13_retorno < "$1"
@@ -111,4 +162,8 @@ quitar='{}'
 retorno=$(huella ss13_retorno todo)
 estructura_retorno=$(estructura ss13_retorno)
 [[ $retorno == "$inicial" && $esquema == "$estructura_retorno" ]] || fallar 'No coincide la segunda restauración.'
+if [[ -n $manifiesto ]]; then
+    bash "$raiz/verificar_respaldo.sh" "$manifiesto"
+    echo "SS-14 · Secuencias y archivos externos verificados en la copia."
+fi
 echo "4/4 ENSAYO CORRECTO. Revisión $revision en $((SECONDS-inicio)) s. Retorno lógico verificado en otra base."
