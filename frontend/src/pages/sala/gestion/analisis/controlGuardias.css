@@ -1,0 +1,31 @@
+:is(.central, .ss2) .ss4 .ss11 {
+  &.ss4-panel {
+    display: grid;
+    gap: 12px;
+    justify-items: start;
+  }
+  &.ss4-panel > label {
+    width: 100%;
+  }
+  & form {
+    align-items: end;
+  }
+  & form label,
+  & input {
+    max-width: 100%;
+    min-width: 0;
+  }
+  & .ss11-hito {
+    border-left: 3px solid #087e76;
+    padding: 4px 12px;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  & .ss11-hito p {
+    white-space: pre-wrap;
+    margin: 4px 0;
+  }
+  & .ss11-hito small {
+    display: block;
+  }
+}

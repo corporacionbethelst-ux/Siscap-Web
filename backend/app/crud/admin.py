@@ -1,6 +1,6 @@
 from sqlalchemy.orm import Session
 
-from app.core.security import get_password_hash
+from app.core.security import ROLES_SS, get_password_hash
 from app.crud.auditoria import auditar
 from app.models.models import (
     EmpresaForanea,
@@ -18,7 +18,7 @@ from app.schemas.admin import UsuarioAdminResponse, UsuarioCreate, UsuarioUpdate
 # USUARIOS
 # ============================================================
 def get_usuarios(db: Session, actor):
-    filas = db.query(Usuario).order_by(Usuario.id).all()
+    filas = db.query(Usuario).filter(Usuario.rol.notin_(ROLES_SS)).order_by(Usuario.id).all()
     areas = {u.departamento_id for u in filas}
     if areas - {actor.departamento_id}:
         auditar(db, actor, "LISTAR_USUARIOS", areas, "Administración de cuentas DPP y Sala", lectura=True)
@@ -55,7 +55,7 @@ def crear_usuario(db: Session, data: UsuarioCreate, actor):
 
 def actualizar_usuario(db: Session, usuario_id: int, data: UsuarioUpdate, actor):
     usuario = db.query(Usuario).filter_by(id=usuario_id).with_for_update().first()
-    if not usuario:
+    if not usuario or usuario.rol in ROLES_SS:
         raise ValueError("Usuario no encontrado")
 
     origen = usuario.departamento_id

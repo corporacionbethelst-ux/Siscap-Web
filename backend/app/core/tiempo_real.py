@@ -14,13 +14,13 @@ from app.crud import consolidacion as crud
 from app.db.session import SessionLocal
 
 
-def _escuchar(engine):
+def _escuchar(engine, sala=False):
     args, kwargs = engine.dialect.create_connect_args(engine.url)
     conn = psycopg2.connect(*args, **kwargs)
     try:
         conn.autocommit = True
         with conn.cursor() as cursor:
-            cursor.execute("LISTEN siscap_central")
+            cursor.execute("LISTEN siscap_ss" if sala else "LISTEN siscap_central")
         return conn
     except Exception:
         conn.close()
@@ -39,11 +39,11 @@ def _instantanea(engine, token, parametros):
         return json.dumps(jsonable_encoder(datos), ensure_ascii=False)
 
 
-async def transmitir(engine, token, parametros):
+async def transmitir(engine, token, parametros, *, instantanea=_instantanea, sala=False):
     conn = None
     try:
         if engine.dialect.name == "postgresql":
-            conn = await run_in_threadpool(_escuchar, engine)
+            conn = await run_in_threadpool(_escuchar, engine, sala)
         anterior = None
         proxima = 0.0
         while True:
@@ -53,7 +53,7 @@ async def transmitir(engine, token, parametros):
             if ahora >= proxima or (conn and conn.notifies):
                 if conn:
                     conn.notifies.clear()
-                actual = await run_in_threadpool(_instantanea, engine, token, parametros)
+                actual = await run_in_threadpool(instantanea, engine, token, parametros)
                 if actual != anterior:
                     yield f"event: panel\ndata: {actual}\n\n"
                     anterior = actual

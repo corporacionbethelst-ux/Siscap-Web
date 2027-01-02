@@ -48,8 +48,11 @@ class Permiso(Motivo):
     acceso: Literal["lectura", "edicion", "revocar"]
 
 
+PerfilSS = Literal["REPORTANTE_SS", "OPERADOR_SS", "SUPERVISOR_SS"]
+
+
 class Adscripcion(Motivo):
-    rol: Literal["OPERADOR", "GESTOR_CENTRAL", "OBSERVADOR_SALA"]
+    rol: Literal["OPERADOR", "GESTOR_CENTRAL", "OBSERVADOR_SALA"] | PerfilSS
 
 
 class AltaPunto(Motivo):

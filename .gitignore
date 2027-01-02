@@ -31,3 +31,10 @@ uploads/
 # Informes locales de pruebas
 .coverage*
 htmlcov/
+
+# Copias locales y ensayos SS-13
+*.dump
+*.backup
+siscap_uploads_*.tar.gz
+checksums_*.sha256
+.ss13.env

@@ -9,7 +9,15 @@ import {
   LockKeyhole,
   ArrowRight,
 } from 'lucide-react';
-import { modulos, rutaArea, esCentral, permite, inicio, type Area } from '../config/departamentos';
+import {
+  modulos,
+  gestionaSala,
+  rutaArea,
+  esCentral,
+  permite,
+  inicio,
+  type Area,
+} from '../config/departamentos';
 import { useAuthStore } from '../store/authStore';
 import { AREAS, useDatos } from '../services/central';
 
@@ -22,11 +30,13 @@ export default function Landing() {
         .filter((a) => a.estado !== 'inactivo')
         .map((a) => ({
           ...a,
-          ruta: rutaArea(a),
+          ruta: user && gestionaSala(user) ? inicio(user) : rutaArea(a),
           descripcion:
-            a.descripcion ||
-            modulos.find((m) => m.codigo === a.codigo)?.descripcion ||
-            'Apertura de turnos, registro de movimientos y consulta del historial operativo.',
+            user && gestionaSala(user)
+              ? 'Registre hallazgos y consulte el seguimiento de su territorio.'
+              : a.descripcion ||
+                modulos.find((m) => m.codigo === a.codigo)?.descripcion ||
+                'Apertura de turnos, registro de movimientos y consulta del historial operativo.',
         }))
     : modulos.map((m) => ({ ...m, estado: 'activo', color: null }));
   return (

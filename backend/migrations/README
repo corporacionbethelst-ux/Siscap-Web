@@ -151,3 +151,49 @@ La reversión se bloquea si existen claves temporales. Un backend anterior
 no reconoce revocaciones por versión. Para volver al ensayo previo, usar
 la copia anterior con sus imágenes originales y una clave de firma nueva.
 No conservar tokens entre versiones.
+
+Actualización de ensayo desde 0005_cuentas
+-------------------------------------------
+
+La revisión 0006_sala crea 15 tablas ss_ y avisos en el canal siscap_ss.
+No migra cuentas ni modifica permisos, zonas o movimientos existentes.
+Usar un PostgreSQL 15 aislado y un respaldo previo. Verificar el destino
+y la revisión con alembic current antes de ejecutar alembic upgrade head
+y alembic check. Iniciar esta versión de la API después de migrar.
+No reutilizar el paquete de restauración que comprueba 0005_cuentas.
+
+Con el servicio detenido y solo en la instancia de ensayo vacía se puede
+ejecutar alembic downgrade 0005_cuentas. La reversión se bloquea si existen
+catálogos, expedientes, solicitudes o perfiles de gestión SS. Conservar la
+instancia nueva y sus datos. Para volver al ensayo anterior, restaurar una
+copia previa en otra base aislada con sus imágenes y otra clave de sesión.
+Ver docs/ss-1.md para el contrato y la validación.
+
+SS-2 · Revisión 0007_fotos_ss sobre 0006_sala
+La tabla ss_archivos conserva los JPEG normalizados de ss_evidencias en
+la misma base y transacción. No se modifican las tablas de DPP. El retorno
+a 0006_sala se bloquea si existen imágenes o medidas de precisión GPS. Para probar usar una base
+aislada con datos sintéticos y ejecutar alembic upgrade head solo en ella.
+Incluir archivos y metadatos en la misma copia. Ver docs/ss-2.md.
+
+SS-5 · Revisión 0008_envios_ss sobre 0007_fotos_ss
+Se añaden ss_suscripciones y ss_salidas. No se crean destinatarios ni permisos.
+La migración inversa se bloquea si existe una suscripción o un permiso comunicar,
+incluso revocado. Conservar el historial de consentimientos e intentos. Ensayar
+solo en PostgreSQL aislado con datos sintéticos. Ver docs/ss-5.md.
+
+SS-9 · Revisión 0009_relevos_ss sobre 0008_envios_ss
+Añade ss_relevos, índices por territorio y fecha, protección contra alteración
+y notificaciones en el canal siscap_ss. Requiere la función ss_notificar de
+0006_sala. No cambia turnos, permisos, movimientos ni sesiones de DPP.
+La aplicación comprueba el esquema al arrancar. En una base de ensayo aislada
+ejecutar alembic upgrade head antes de iniciar la API. El paquete SS-9 lo hace
+automáticamente. Con partes existentes se bloquea la reversión. Preservar los
+eventos de auditoría y los partes en la misma copia de la base. Ver docs/ss-9.md.
+
+SS-11 · Revisión 0010_control_guardia sobre 0009_relevos_ss
+Se crean ss_reglas_guardia y ss_hitos_guardia con protección de historial.
+ss_suscripciones.guardias queda desactivado en las suscripciones existentes.
+Los nuevos partes incorporan su plazo en el JSON inmutable. Se bloquea
+el retroceso si hay reglas, hitos, partes nuevos o consentimientos de SS-11.
+Probar solo en una base independiente. Ver docs/ss-11.md.

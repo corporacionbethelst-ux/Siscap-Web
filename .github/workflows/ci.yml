@@ -44,8 +44,8 @@ jobs:
         env:
           TEST_POSTGRES_URL: postgresql://postgres:siscap-ci-${{ github.run_id }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/postgres
         run: |
-          python -m pytest tests -q --cov=app.api --cov=app.crud --cov=app.core --cov-report=term-missing
-          for area in api crud core; do
+          python -m pytest tests -q --cov=app.api --cov=app.crud --cov=app.core --cov=app.ss --cov-report=term-missing
+          for area in api crud core ss; do
             python -m coverage report --include="app/$area/*" --fail-under=70 --precision=2
           done
 
@@ -60,7 +60,7 @@ jobs:
 
       - uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: "24"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -145,3 +145,5 @@ jobs:
         run: |
           ./scripts/backup.sh ./backups
           sha256sum -c backups/checksums_*.sha256
+          bash scripts/ss13/verificar_respaldo.sh backups/checksums_*.sha256
+          bash scripts/ss13/validar_copia.sh backups/siscap_db_*.dump

@@ -1,0 +1,38 @@
+.central .ss4 .ss7-gerencia {
+  & .ss7-pulso {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+    background: #153250;
+    border-radius: 14px;
+    padding: 20px;
+    color: white;
+    gap: 16px;
+    align-items: center;
+    font-size: 13px;
+  }
+  & .ss7-pulso b {
+    display: block;
+    color: #9deae2;
+    font-size: 24px;
+  }
+  & .ss7-pulso div:last-child b {
+    color: #ffbd87;
+  }
+  & .ss7-pulso small {
+    color: #b9cde0;
+  }
+  & .ss7-territorio {
+    margin: 14px 0;
+  }
+  & .ss7-barra {
+    background: #edf2f7;
+    height: 9px;
+    margin: 7px 0;
+    border-radius: 20px;
+    overflow: hidden;
+  }
+  & .ss7-barra div {
+    height: 100%;
+    background: var(--verde);
+  }
+}

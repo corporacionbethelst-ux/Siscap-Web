@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     APP_NAME: str = "SISCAP Web"
     APP_VERSION: str = "6.0.0"
     DEBUG: bool = True
+    SS_MINUTOS_RELEVO: int = Field(default=15, ge=6, le=1440)
+    SS_VIGILAR_PLAZOS: bool = True
+    SS5_MODO: Literal["apagado", "simulado", "real"] = "apagado"
     ENVIRONMENT: Literal["production", "development", "test"] = "development"
 
     # Importación masiva (NUEVO)

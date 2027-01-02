@@ -9,7 +9,14 @@ export interface User {
   id: number;
   usuario: string;
   nombre_completo: string;
-  rol: 'ADMIN' | 'OPERADOR' | 'OBSERVADOR_SALA' | 'GESTOR_CENTRAL';
+  rol:
+    | 'ADMIN'
+    | 'OPERADOR'
+    | 'OBSERVADOR_SALA'
+    | 'GESTOR_CENTRAL'
+    | 'REPORTANTE_SS'
+    | 'OPERADOR_SS'
+    | 'SUPERVISOR_SS';
   estatus: string;
   departamento_id: number;
   departamento: Area;

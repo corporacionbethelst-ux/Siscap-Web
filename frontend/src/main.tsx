@@ -8,14 +8,14 @@ import './index.css';
 
 import { useAuthStore } from './store/authStore';
 import { api } from './services/api';
-import { CENTRAL } from './config/departamentos';
+import { CENTRAL, GESTION_SS } from './config/departamentos';
 
 api.interceptors.response.use(undefined, (error) => {
   const status = error.response?.status;
   const state = useAuthStore.getState();
   if (
     state.user &&
-    window.location.pathname.startsWith(CENTRAL) &&
+    (window.location.pathname.startsWith(CENTRAL) || window.location.pathname === GESTION_SS) &&
     error.config?.headers?.Authorization === 'Bearer ' + localStorage.getItem('siscap_token')
   ) {
     if (status === 401) state.logout();

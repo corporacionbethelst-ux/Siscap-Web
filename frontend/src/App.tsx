@@ -1,4 +1,4 @@
-import { CENTRAL, DPP, SALA, inicio, permite } from './config/departamentos';
+import { CENTRAL, DPP, GESTION_SS, SALA, inicio, permite } from './config/departamentos';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useEffect, lazy, Suspense } from 'react';
 import { useAuthStore } from './store/authStore';
@@ -20,6 +20,7 @@ const Admin = lazy(() => import('./pages/Admin'));
 const Importacion = lazy(() => import('./pages/Importacion'));
 const ConsultaDatos = lazy(() => import('./pages/ConsultaDatos'));
 // Módulo SALA SITUACIONAL — proyección de solo lectura (roles ADMIN / OBSERVADOR_SALA)
+const GestionSala = lazy(() => import('./pages/sala/gestion/GestionSala'));
 const SalaSituacional = lazy(() => import('./pages/sala/SalaSituacional'));
 
 function PageFallback() {
@@ -68,12 +69,20 @@ function App() {
     return () => window.removeEventListener('storage', cambiar);
   }, []);
   return (
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <BrowserRouter>
       <Suspense fallback={<PageFallback />}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/login" element={<Login />} />
           <Route path={DPP + '/login'} element={<Navigate to="/login" replace />} />
+          <Route
+            path={GESTION_SS}
+            element={
+              <ProtectedRoute>
+                <GestionSala />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path={SALA}
             element={

@@ -1,0 +1,91 @@
+:is(.central, .ss2) .ss4 .ss6 {
+  & .ss6-grupos {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(134px, 100%), 1fr));
+    gap: 8px;
+  }
+  & .ss6-grupos button {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-content: start;
+    justify-items: start;
+    text-align: left;
+    padding: 12px;
+  }
+  & .ss6-grupos strong {
+    font-size: 20px;
+    line-height: 1;
+  }
+  & .ss6-grupos span {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  & .ss6-grupos [aria-pressed='true'] {
+    border-color: var(--verde);
+    box-shadow: inset 0 -3px var(--verde);
+  }
+  & .ss6-estado {
+    background: #ebf4f7;
+    font-size: 12px;
+    padding: 7px 10px;
+    border-radius: 8px;
+  }
+  & [data-grupo='vencidos'],
+  & [data-grupo='sin_acuse'] {
+    color: #a23625;
+  }
+  & [data-grupo='proximos'] {
+    color: #89500b;
+  }
+  & article {
+    overflow-wrap: anywhere;
+  }
+  & ol {
+    margin: 15px 0 0 5px;
+    padding-left: 18px;
+    border-left: 2px solid #addad6;
+    list-style: none;
+  }
+  & li {
+    position: relative;
+    color: var(--gris);
+    font-size: 12px;
+    margin-bottom: 12px;
+  }
+  & li::before {
+    content: '';
+    position: absolute;
+    background: var(--verde);
+    height: 9px;
+    width: 9px;
+    left: -23px;
+    top: 4px;
+    border-radius: 50%;
+  }
+  & li b,
+  & li p {
+    color: var(--azul);
+  }
+  & li p {
+    white-space: pre-wrap;
+    margin: 5px 0;
+  }
+  & form {
+    box-shadow: none;
+    padding: 0;
+    border: none;
+    display: grid;
+    gap: 8px;
+  }
+  & form button {
+    justify-self: start;
+  }
+  & h3 {
+    margin: 0;
+  }
+}
+@media (max-width: 540px) {
+  :is(.central, .ss2) .ss4 .ss6 .ss4-filtros {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

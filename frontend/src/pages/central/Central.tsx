@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRightLeft,
   Clock3,
   LayoutDashboard,
+  Radio,
   ListChecks,
   LogOut,
   Settings2,
@@ -27,8 +28,11 @@ import { usePanel } from './usePanel';
 import '@fontsource-variable/inter';
 import './central.css';
 
+const MonitorSala = lazy(() => import('./monitor/MonitorSala'));
+
 const paginas = [
   ['', 'Resumen', 'Panorama general', LayoutDashboard],
+  ['sala', 'Sala Situacional', 'Sala Situacional', Radio],
   ['movimientos', 'Movimientos', 'Movimientos', ArrowRightLeft],
   ['turnos', 'Turnos', 'Turnos activos', Clock3],
   ['eventos', 'Eventos', 'Eventos críticos', ShieldAlert],
@@ -71,9 +75,14 @@ export default function Central() {
   const pagina = paginas.find((p) => p[0] === vista);
   const { user, logout } = useAuthStore();
   const [f, cambiar] = useState<Filtros>(() => periodo());
-  const catalogo = useDatos<Area[]>(AREAS, true, 60000);
+  const catalogo = useDatos<Area[]>(AREAS, vista !== 'sala', 60000);
   const cache = useQueryClient();
-  if (!pagina || (vista === 'usuarios' && user?.rol !== 'ADMIN')) return <Navigate to={CENTRAL} replace />;
+  if (
+    !pagina ||
+    (vista === 'sala' && user?.rol !== 'GESTOR_CENTRAL') ||
+    (vista === 'usuarios' && user?.rol !== 'ADMIN')
+  )
+    return <Navigate to={CENTRAL} replace />;
   if (!user) return null;
   const areas = catalogo.data ?? [];
   const operativas = areas.filter((a) => a.tipo === 'operativo');
@@ -109,7 +118,11 @@ export default function Central() {
       <nav aria-label="Central">
         <div className="contenedor">
           {paginas
-            .filter(([id]) => id !== 'usuarios' || user.rol === 'ADMIN')
+            .filter(
+              ([id]) =>
+                (id !== 'usuarios' || user.rol === 'ADMIN') &&
+                (id !== 'sala' || user.rol === 'GESTOR_CENTRAL'),
+            )
             .map(([id, label, , Icon]) => (
               <Link
                 key={id}
@@ -123,39 +136,45 @@ export default function Central() {
         </div>
       </nav>
       <main className="contenedor">
-        <div className="titulo">
-          <h1>{pagina[2]}</h1>
-          <div>
-            {vista && (
-              <button
-                className="btn"
-                title="Actualizar datos"
-                aria-label="Actualizar datos"
-                onClick={() => cache.invalidateQueries({ queryKey: ['central'] })}
-              >
-                <RefreshCw />
-              </button>
-            )}
-            {(!vista || vista === 'movimientos') && <Exportar f={filtros} />}
-          </div>
-        </div>
-        {catalogo.isError ? (
-          <Espera error={catalogo.error} reintentar={catalogo.refetch} />
-        ) : !catalogo.data ? (
-          <Espera />
-        ) : vista === 'usuarios' ? (
-          <Directorio areas={areas} />
-        ) : gestion ? (
-          <Gestion areas={areas} />
+        {vista === 'sala' ? (
+          <MonitorSala />
         ) : (
           <>
-            <Barra areas={opciones} f={filtros} cambiar={cambiar} turnos={vista === 'turnos'} />
-            {!vista ? (
-              <EnVivo key={query} query={query} />
-            ) : vista === 'turnos' ? (
-              <Turnos key={query} query={query} sigla={sigla} />
+            <div className="titulo">
+              <h1>{pagina[2]}</h1>
+              <div>
+                {vista && (
+                  <button
+                    className="btn"
+                    title="Actualizar datos"
+                    aria-label="Actualizar datos"
+                    onClick={() => cache.invalidateQueries({ queryKey: ['central'] })}
+                  >
+                    <RefreshCw />
+                  </button>
+                )}
+                {(!vista || vista === 'movimientos') && <Exportar f={filtros} />}
+              </div>
+            </div>
+            {catalogo.isError ? (
+              <Espera error={catalogo.error} reintentar={catalogo.refetch} />
+            ) : !catalogo.data ? (
+              <Espera />
+            ) : vista === 'usuarios' ? (
+              <Directorio areas={areas} />
+            ) : gestion ? (
+              <Gestion areas={areas} />
             ) : (
-              <Registros key={vista + query} vista={vista} sigla={sigla} query={query} />
+              <>
+                <Barra areas={opciones} f={filtros} cambiar={cambiar} turnos={vista === 'turnos'} />
+                {!vista ? (
+                  <EnVivo key={query} query={query} />
+                ) : vista === 'turnos' ? (
+                  <Turnos key={query} query={query} sigla={sigla} />
+                ) : (
+                  <Registros key={vista + query} vista={vista} sigla={sigla} query={query} />
+                )}
+              </>
             )}
           </>
         )}

@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 860" width="1240" height="860" role="img" aria-labelledby="title"><title id="title">Permisos, trazabilidad y formatos</title><rect width="1240" height="860" fill="white"/><g font-family="Arial, sans-serif" fill="#112a42">
+<text x="24" y="28" font-size="15" font-weight="700" fill="#00796e" text-anchor="start">SISCAP     /     SS-0      +      MODELO LÓGICO     /     02</text>
+<text x="24" y="66" font-size="30" font-weight="700" fill="#112a42" text-anchor="start">Permisos, trazabilidad y formatos</text>
+<text x="1210" y="28" font-size="16" font-weight="400" fill="#3f556a" text-anchor="end">PK  primaria     FK  externa     U  única     ?  opcional</text>
+<text x="1210" y="64" font-size="16" font-weight="400" fill="#3f556a" text-anchor="end">1  uno      0..1  opcional      *  cero o más      1..*  uno o más</text>
+<rect x="24" y="93" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M24 134v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#415970"/>
+<text x="39" y="120" font-size="20" font-weight="700" fill="white" text-anchor="start">usuarios</text>
+<text x="39" y="159" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  departamento_id</text>
+<text x="39" y="186" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">rol, estatus, version_acceso</text>
+<text x="39" y="213" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">Cuenta de SISCAP existente</text>
+<text x="39" y="240" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">Sin duplicar credenciales</text>
+<rect x="454" y="93" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M454 134v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#415970"/>
+<text x="469" y="120" font-size="20" font-weight="700" fill="white" text-anchor="start">eventos</text>
+<text x="469" y="159" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  actor_id</text>
+<text x="469" y="186" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">tipo_evento, accion, razon</text>
+<text x="469" y="213" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">instante, detalle mínimo</text>
+<text x="469" y="240" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">Ámbito en eventos_departamentos</text>
+<rect x="884" y="93" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M884 134v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="899" y="120" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_tipos</text>
+<text x="899" y="159" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  sala_id</text>
+<text x="899" y="186" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   sala_id + código</text>
+<text x="899" y="213" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">nombre, activo</text>
+<text x="899" y="240" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">prioridad sugerida</text>
+<rect x="24" y="329" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M24 370v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="39" y="356" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_accesos</text>
+<text x="39" y="395" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  usuario_id</text>
+<text x="39" y="422" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  territorio_id, otorgante_id</text>
+<text x="39" y="449" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">capacidad, desde, hasta?, motivo</text>
+<text x="39" y="476" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">revocación?, revocador_id? (FK)</text>
+<rect x="454" y="329" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M454 370v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#00796e"/>
+<text x="469" y="356" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_historial</text>
+<text x="469" y="395" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  evento_id</text>
+<text x="469" y="422" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  hallazgo_id?, caso_id?, ciclo_id?</text>
+<text x="469" y="449" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">acción, cambio, motivo, instante</text>
+<text x="469" y="476" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  actor_id?   ·   origen</text>
+<rect x="884" y="329" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M884 370v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="899" y="356" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_formatos</text>
+<text x="899" y="395" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  tipo_id</text>
+<text x="899" y="422" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   sala_id + código</text>
+<text x="899" y="449" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">nombre, activo</text>
+<text x="899" y="476" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  creador_id</text>
+<rect x="24" y="565" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M24 606v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="39" y="592" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_territorios</text>
+<text x="39" y="631" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  sala_id</text>
+<text x="39" y="658" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   sala_id + código</text>
+<text x="39" y="685" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">nombre, activo</text>
+<text x="39" y="712" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">Referencia geográfica de Sala</text>
+<rect x="454" y="565" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M454 606v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="469" y="592" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_avisos</text>
+<text x="469" y="631" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  historial_id</text>
+<text x="469" y="658" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  destinatario_id   ·   canal</text>
+<text x="469" y="685" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   clave de entrega   ·   estado</text>
+<text x="469" y="712" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">reintentos, próximo, acuse?</text>
+<rect x="884" y="565" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M884 606v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="899" y="592" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_versiones</text>
+<text x="899" y="631" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  formato_id</text>
+<text x="899" y="658" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   formato_id + número</text>
+<text x="899" y="685" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">esquema, estado, publicada_en?</text>
+<text x="899" y="712" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  publicada_por?</text>
+<path d="M356 176h98" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="375" y="167" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">0..1</text>
+<text x="435" y="167" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M190 259v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="211" y="278" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="211" y="320" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M620 259v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="641" y="278" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="641" y="320" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M1050 259v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="1071" y="278" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="1071" y="320" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M190 495v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="211" y="514" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<text x="211" y="556" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<path d="M620 495v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="641" y="514" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="641" y="556" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M1050 495v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="1071" y="514" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="1071" y="556" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<text x="24" y="777" font-size="17" font-weight="700" fill="#234861" text-anchor="start">Gris indica tablas existentes. Las entidades repetidas en ambos planos son las mismas. sala_id referencia departamentos.id (SS).</text>
+<text x="24" y="805" font-size="17" font-weight="400" fill="#234861" text-anchor="start">Cada acción sobre hallazgo o caso genera historial y auditoría en la misma transacción. Las lecturas solo generan auditoría.</text>
+<text x="24" y="833" font-size="17" font-weight="400" fill="#234861" text-anchor="start">Un acceso vincula una cuenta, un territorio y una capacidad. Las versiones publicadas se conservan con las respuestas.</text>
+</g></svg>

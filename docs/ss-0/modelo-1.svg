@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 860" width="1240" height="860" role="img" aria-labelledby="title"><title id="title">Del hallazgo al cierre</title><rect width="1240" height="860" fill="white"/><g font-family="Arial, sans-serif" fill="#112a42">
+<text x="24" y="28" font-size="15" font-weight="700" fill="#00796e" text-anchor="start">SISCAP     /     SS-0      +      MODELO LÓGICO     /     01</text>
+<text x="24" y="66" font-size="30" font-weight="700" fill="#112a42" text-anchor="start">Del hallazgo al cierre</text>
+<text x="1210" y="28" font-size="16" font-weight="400" fill="#3f556a" text-anchor="end">PK  primaria     FK  externa     U  única     ?  opcional</text>
+<text x="1210" y="64" font-size="16" font-weight="400" fill="#3f556a" text-anchor="end">1  uno      0..1  opcional      *  cero o más      1..*  uno o más</text>
+<rect x="24" y="93" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M24 134v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="39" y="120" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_territorios</text>
+<text x="39" y="159" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  sala_id</text>
+<text x="39" y="186" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   sala_id + código</text>
+<text x="39" y="213" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">nombre, activo</text>
+<text x="39" y="240" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">área y zona de origen opcionales</text>
+<rect x="454" y="93" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M454 134v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#00796e"/>
+<text x="469" y="120" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_casos</text>
+<text x="469" y="159" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  sala_id</text>
+<text x="469" y="186" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  territorio_id, tipo_id</text>
+<text x="469" y="213" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   sala_id + código</text>
+<text x="469" y="240" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">título, estado, prioridad, revisión</text>
+<rect x="884" y="93" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M884 134v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="899" y="120" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_tipos</text>
+<text x="899" y="159" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  sala_id</text>
+<text x="899" y="186" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   sala_id + código</text>
+<text x="899" y="213" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">nombre, activo</text>
+<text x="899" y="240" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">prioridad sugerida</text>
+<rect x="24" y="329" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M24 370v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="39" y="356" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_hallazgos</text>
+<text x="39" y="395" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  sala_id</text>
+<text x="39" y="422" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  territorio_id, autor_id, caso_id?</text>
+<text x="39" y="449" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   sala + autor + clave de envío</text>
+<text x="39" y="476" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">relato, GPS?, observado, recibido</text>
+<rect x="454" y="329" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M454 370v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="469" y="356" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_ciclos</text>
+<text x="469" y="395" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  caso_id</text>
+<text x="469" y="422" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   caso_id + número</text>
+<text x="469" y="449" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">inicio, límites, primera atención?</text>
+<text x="469" y="476" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">resolución?, cierre?, motivo?</text>
+<rect x="884" y="329" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M884 370v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="899" y="356" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_asignaciones</text>
+<text x="899" y="395" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  ciclo_id</text>
+<text x="899" y="422" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  responsable_id, asignador_id</text>
+<text x="899" y="449" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">asignada, aceptada?, fin?</text>
+<text x="899" y="476" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">motivo, una vigente por ciclo</text>
+<rect x="24" y="565" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M24 606v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="39" y="592" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_evidencias</text>
+<text x="39" y="631" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  autor_id</text>
+<text x="39" y="658" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  hallazgo_id? o respuesta_id?</text>
+<text x="39" y="685" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   clave privada   ·   huella</text>
+<text x="39" y="712" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">tipo, tamaño, fecha, retención</text>
+<rect x="454" y="565" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M454 606v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="469" y="592" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_respuestas</text>
+<text x="469" y="631" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  ciclo_id</text>
+<text x="469" y="658" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  versión_id, autor_id</text>
+<text x="469" y="685" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">datos validados, fecha</text>
+<text x="469" y="712" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  rectifica_id?   ·   resultado</text>
+<rect x="884" y="565" rx="10" width="332" height="166" fill="#f4f8fb" stroke="#a7bbc8"/><path d="M884 606v-31q0 -10 10 -10h312q10 0 10 10v31Z" fill="#142d48"/>
+<text x="899" y="592" font-size="20" font-weight="700" fill="white" text-anchor="start">ss_versiones</text>
+<text x="899" y="631" font-size="16" font-weight="700" fill="#005f59" text-anchor="start">PK  id   ·   FK  formato_id</text>
+<text x="899" y="658" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">U   formato_id + número</text>
+<text x="899" y="685" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">esquema, estado, publicada_en?</text>
+<text x="899" y="712" font-size="16" font-weight="400" fill="#213c55" text-anchor="start">FK  publicada_por?</text>
+<path d="M356 176h98" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="375" y="167" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="435" y="167" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M786 176h98" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="805" y="167" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<text x="865" y="167" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<path d="M190 259v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="211" y="278" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="211" y="320" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M620 259v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="641" y="278" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="641" y="320" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1..*</text>
+<path d="M514 259 V294 H307 V329" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="539" y="282" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">0..1</text>
+<text x="324" y="320" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1..*</text>
+<path d="M786 412h98" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="805" y="403" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="865" y="403" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M190 495v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="211" y="514" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">0..1</text>
+<text x="211" y="556" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M620 495v70" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="641" y="514" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="641" y="556" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<path d="M356 648h98" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="375" y="639" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<text x="435" y="639" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">0..1</text>
+<path d="M786 648h98" fill="none" stroke="#297c86" stroke-width="2"/>
+<text x="805" y="639" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">*</text>
+<text x="865" y="639" font-size="15" font-weight="700" fill="#00605c" text-anchor="middle">1</text>
+<text x="24" y="777" font-size="17" font-weight="700" fill="#234861" text-anchor="start">Cada caso parte de al menos un hallazgo. Cada hallazgo puede esperar verificación sin abrir un caso.</text>
+<text x="24" y="805" font-size="17" font-weight="400" fill="#234861" text-anchor="start">Las evidencias pertenecen a un hallazgo o a una respuesta, nunca a ambos. Una reapertura crea otro ciclo.</text>
+<text x="24" y="833" font-size="17" font-weight="400" fill="#234861" text-anchor="start">Las claves entre registros de Sala incluyen sala_id. Se omiten campos repetidos y relaciones de autoría para facilitar la lectura.</text>
+</g></svg>
